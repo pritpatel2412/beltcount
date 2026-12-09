@@ -177,6 +177,45 @@ def test_phase4_sim_scenarios_zero_count_error(tmp_path: Path) -> None:
                 assert np.mean(v_errs) * 100.0 <= 5.0
 
 
+def test_phantom_scenario_zero_false_counts(tmp_path: Path) -> None:
+    from beltcount.belt_motion import BeltMotionEstimator
+    from beltcount.belt_state import BeltStateMachine
+    from beltcount.detectors.hsv_cc import HsvCcDetector
+    from sim.belt_sim import generate_scenario, load_scenarios
+    import json
+
+    sc = dict(load_scenarios()["phantom"])
+    for fps in (25.0, 10.0, 5.0):
+        vp, gp = generate_scenario("phantom", sc, tmp_path / f"f{int(fps)}", fps=fps, duration_override=15.0)
+        gt = json.loads(gp.read_text(encoding="utf-8"))
+        cal = BeltCalibration(
+            H=np.array(gt["calib"]["H"], dtype=np.float64),
+            roi_poly_px=np.array(gt["calib"]["roi_poly_px"], dtype=np.float64),
+            count_line_px=np.array(gt["calib"]["count_line_px"], dtype=np.float64),
+            count_line_X=float(gt["calib"]["count_line_X"]),
+            L_nominal_m=float(gt["calib"]["L_nominal_m"]),
+            W_obj_m=float(gt["calib"]["W_obj_m"]),
+        )
+        motion = BeltMotionEstimator(cal)
+        sm = BeltStateMachine(v_nominal=float(gt["calib"]["v_nominal_mps"]))
+        det = HsvCcDetector(roi_mask=cal.roi_mask(720, 1280))
+        ledger = BeltLedger(cal)
+
+        cap = cv2.VideoCapture(str(vp))
+        idx = 0
+        while True:
+            ok, fr = cap.read()
+            if not ok or idx >= len(gt["frames"]):
+                break
+            t = float(gt["frames"][idx]["t"])
+            mo = motion.step(fr, t)
+            so = sm.step(t, mo.v_belt, mo.conf, mo.source, v_raw=mo.v_raw)
+            lo = ledger.step(t, mo.S, mo.v_belt, so.state, so.v_nom, dets=det.detect(fr), did_detect=True)
+            idx += 1
+        cap.release()
+        assert lo.count == gt["true_count"], f"phantom@{fps}fps: pred={lo.count} vs gt={gt['true_count']}"
+
+
 def test_low_fps_5fps_stride_and_false_positive_rejection() -> None:
     cal, M = _make_calib_and_proj()
     ledger = BeltLedger(cal, det_stride=2)

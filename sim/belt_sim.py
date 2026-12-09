@@ -425,6 +425,7 @@ def _render_frame(
     pos_noise: np.ndarray,
     neg_noise: np.ndarray,
     rng: np.random.Generator,
+    phantom_prob: float = 0.0,
 ) -> tuple[np.ndarray, list[dict[str, Any]]]:
     """Render one camera frame and return its ground-truth visible objects."""
     shift_px = (s_now * PX_PER_M) % RECT_W
@@ -458,6 +459,16 @@ def _render_frame(
                 cv2.rectangle(rect_frame, (px0, py0), (px1, py1), obj.color_bgr, -1)
                 seam = tuple(max(10, int(c * 0.72)) for c in obj.color_bgr)
                 cv2.rectangle(rect_frame, (px0, py0), (px1, py1), seam, 2)
+
+    if phantom_prob > 0.0 and rng.random() < phantom_prob:
+        px_c = float(rng.uniform(COUNT_LINE_X - 0.35, COUNT_LINE_X + 0.35))
+        py_c = float(rng.uniform(ROI_Y_MIN + 0.06, ROI_Y_MAX - 0.06))
+        p_x0 = max(0, int(round((px_c - 0.045) * PX_PER_M)))
+        p_x1 = min(RECT_W - 1, int(round((px_c + 0.045) * PX_PER_M)))
+        p_y0 = max(0, int(round((py_c - 0.045) * PX_PER_M)))
+        p_y1 = min(RECT_H - 1, int(round((py_c + 0.045) * PX_PER_M)))
+        col = PALETTE_BGR[int(rng.integers(0, len(PALETTE_BGR)))]
+        cv2.rectangle(rect_frame, (p_x0, p_y0), (p_x1, p_y1), col, -1)
 
     warped = cv2.warpPerspective(rect_frame, M_rect_to_img, (FRAME_W, FRAME_H))
     frame = floor_bg.copy()
@@ -586,6 +597,7 @@ def generate_scenario(
             frame, visible_objs = _render_frame(
                 belt_tex, floor_bg, belt_mask_u8, M_rect_to_img, M_belt_to_img,
                 objs, dropout_mask, f_idx, s_now, v_now, luma, pos_noise, neg_noise, rng,
+                phantom_prob=float(cfg.get("phantom_prob", 0.0)),
             )
             sink.write(frame)
             frames_gt.append({

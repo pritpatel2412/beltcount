@@ -55,6 +55,7 @@ def test_all_eight_scenarios_timeline_and_object_counts() -> None:
         "reverse",
         "light",
         "detector_dropout",
+        "phantom",
     }
     assert set(scenarios.keys()) == expected
 

@@ -111,3 +111,17 @@ scenarios:
     noise_sigma: 3.0
     crf: 28
     seed: 108
+
+  phantom:
+    description: "Spurious 2% per-frame phantom boxes incl. near count line"
+    duration_s: 120.0
+    v_nom: 0.36
+    speed_profile: "constant"
+    spacing_mode: "regular"
+    spacing_m: 0.45
+    phantom_prob: 0.02
+    tilt_deg: 31.0
+    yaw_deg: -4.0
+    noise_sigma: 3.0
+    crf: 28
+    seed: 109

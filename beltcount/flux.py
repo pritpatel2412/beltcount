@@ -52,6 +52,7 @@ def split_touching_dets(
                     conf=float(det.conf * 0.8),
                     cls=det.cls,
                     split=True,
+                    split_idx=i,
                 )
             )
     return out
@@ -95,6 +96,7 @@ class FluxCounter:
         self._max_raw_len: float = 0.0
         self._last_t: float = 0.0
         self._last_S: float = 0.0
+        self._last_dS: float = 0.0
 
     def _overlaps_line(self, dets: Sequence[Det]) -> tuple[bool, float]:
         x_c = self.calib.count_line_X
@@ -130,17 +132,18 @@ class FluxCounter:
         closed: FluxRun | None = None
 
         if overlapped:
+            step_ds = max(0.0, dS) if belt_state != "STOPPED" else 0.0
             if not self._active:
                 self._active = True
                 self._t_start = t
                 self._S_start = S
-                self._run_R = max(0.0, dS) if belt_state != "STOPPED" else 0.0
+                # Midpoint entry correction avoids full +dS overcount at low FPS
+                self._run_R = 0.5 * step_ds
                 self._max_raw_len = max_len
             else:
-                if belt_state != "STOPPED" and dS > 0.0:
-                    self._run_R += dS
+                self._run_R += step_ds
                 self._max_raw_len = max(self._max_raw_len, max_len)
-            self._last_t, self._last_S = t, S
+            self._last_t, self._last_S, self._last_dS = t, S, step_ds
         elif self._active:
             closed = self.flush(L_med)
 
@@ -150,7 +153,7 @@ class FluxCounter:
         """Close any currently active run (e.g. when object leaves line or at end of video)."""
         if not self._active:
             return None
-        eff_R = max(0.0, self._run_R - self.cfg.line_band_m * 0.5)
+        eff_R = max(0.0, self._run_R + 0.5 * self._last_dS - self.cfg.line_band_m * 0.5)
         L_ref = max(float(L_med), 0.03)
         n_run = max(1, int(round(eff_R / L_ref)))
         self.flux_count += n_run

@@ -56,3 +56,18 @@ All assumptions, doc conflict resolutions, and trade-offs are recorded here sequ
 - **Context**: `median-of-5` + `EMA(0.4)` on `v_belt` adds ~0.30 s exponential decay lag on sudden stops; combined with `stopped_enter_s = 0.4 s`, total stop detection latency measured `0.68–0.74 s` (> `0.5 s` target).
 - **Decision**: Feed `v_raw` into `BeltStateMachine` Schmitt hysteresis triggers (`STOPPED`/`REVERSED` enter/exit) while keeping `median-5 -> EMA(0.4)` `v_belt` for velocity telemetry, `v_nom`, and steady-state MAPE.
 - **Why**: The 0.4 s Schmitt timer is already a temporal noise filter; removing double-filtering drops stop-detection latency under 0.5 s and avoids odometer lag on restart.
+
+## #12 — Tuned ByteTrack Baseline (`A-tuned`) & Shared Homography (Step A1)
+- **Context**: Ultralytics ByteTrack defaults yielded 0 tracks (100% count error) at 5 FPS (`match_thresh = 0.80` rejects ~43 px frame jumps, `IoU ~ 0.14`) and reported undefined `0.00%` object MAPE without crossings.
+- **Decision**: Route `A-default` and `A-tuned` through the same `calib.pixel_to_belt()` homography as `B`; tune `track_buffer, match_thresh, track_high_thresh` once on disjoint 5 FPS seeds (`201, 202` for `regular` and `uneven`, freezing `configs/baseline_tuned.yaml`); format undefined object speed MAPE as `N/A`.
+- **Why**: Isolates algorithmic method differences from calibration or default low-FPS matcher cutoffs.
+
+## #13 — Detector Provenance Audit on Synthetic Sim vs Real Clips (Step A2)
+- **Context**: COCO-pretrained `yolo26n` cannot detect flat synthetic colored squares, yet combining HSV detections with YOLO latency could misrepresent sim Pareto curves as YOLO accuracy.
+- **Decision**: Record `det_backend_used_for_detections` on every row of `results/metrics.csv` and `results/pareto_data.csv`; retitle sim Pareto explicitly as `"accuracy: HSV detections (sim); latency: measured per backend"` and omit YOLO accuracy curves until genuine real-clip YOLO eval runs (Part B).
+- **Why**: Enforces strict claim-to-evidence alignment.
+
+## #14 — Low-FPS Odometer Guidance, Reconciler Window & Ghost Horizon (Step A3)
+- **Context**: `tools/diagnose_counts.py` showed two linked 5 FPS failure modes: (1) unguided LK (`winSize=(21, 21)`) lost 75–88% of belt corners on ~43 px 5 FPS jumps and drifted backwards on repeating belt texture (`touching@5` lost `3.9 m` odometer travel), spawning duplicate entries beyond `0.55*L_nom`; (2) `T_ghost = 0.85 s` expired during 8-frame 5 FPS blackouts (`1.60 s`), while `CountReconciler` used a hardcoded `0.15 s` trailing window (`< 0.20 s` frame step) and counted clipped ROI-border objects into `L_nominal_m`.
+- **Decision**: Use `F1_PHASE` shift to seed `cv2.OPTFLOW_USE_INITIAL_FLOW` LK when predicted/observed motion is large or LK survival `< 25%`, scale LK confidence by point survival ratio, adapt `eff_ghost_s = max(ghost_s, 10*det_dt)` paired with `_counted_cache` dedupe (`4.0 s`) and adaptive `confirm_m`, restrict `_length_samples` to interior non-split boxes, apply midpoint flux trapezoidal correction, widen `CountReconciler`'s window to `max(0.18, 1.3*dt)` extending through `t_curr` with `strict_excess` guard, add `split_idx` for relabel-free `ID_sw`, and add the `phantom` scenario (`2%` random spurious boxes).
+- **Why**: Eliminates odometer aliasing and reconciler step-boundary double counts at 5 FPS while preserving `0` false counts on `phantom` and zero regression at 10/25 FPS.

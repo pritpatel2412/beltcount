@@ -125,7 +125,7 @@ class BeltMotionEstimator:
         return changed, t < self._light_freeze_until
 
     def _lk_displacement(
-        self, curr_grad: np.ndarray
+        self, curr_grad: np.ndarray, init_dx_m: float = 0.0
     ) -> tuple[float | None, float, float, int, int, np.ndarray | None]:
         """Estimate metric (dX, dY) via forward-backward LK + MAD outlier rejection."""
         if self._prev_grad is None or self._prev_pts is None or len(self._prev_pts) < 8:
@@ -136,10 +136,26 @@ class BeltMotionEstimator:
             maxLevel=4,
             criteria=(cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 30, 0.01),
         )
-        p1, st1, _ = cv2.calcOpticalFlowPyrLK(self._prev_grad, curr_grad, self._prev_pts, None, **lk_params)
+        if abs(init_dx_m) > 1e-4:
+            p0_xy = self._prev_pts.reshape(-1, 2).astype(np.float64)
+            p1_init = self.calib.belt_to_pixel(self.calib.pixel_to_belt(p0_xy) + np.array([[init_dx_m, 0.0]]))
+            p1_seed = p1_init.reshape(-1, 1, 2).astype(np.float32)
+            p1, st1, _ = cv2.calcOpticalFlowPyrLK(
+                self._prev_grad, curr_grad, self._prev_pts, p1_seed,
+                flags=cv2.OPTFLOW_USE_INITIAL_FLOW, **lk_params,
+            )
+        else:
+            p1, st1, _ = cv2.calcOpticalFlowPyrLK(self._prev_grad, curr_grad, self._prev_pts, None, **lk_params)
         if p1 is None or st1 is None:
             return None, 0.0, 0.0, len(self._prev_pts), 0, None
-        p0_back, st2, _ = cv2.calcOpticalFlowPyrLK(curr_grad, self._prev_grad, p1, None, **lk_params)
+        if abs(init_dx_m) > 1e-4:
+            p0_seed = self._prev_pts.copy()
+            p0_back, st2, _ = cv2.calcOpticalFlowPyrLK(
+                curr_grad, self._prev_grad, p1, p0_seed,
+                flags=cv2.OPTFLOW_USE_INITIAL_FLOW, **lk_params,
+            )
+        else:
+            p0_back, st2, _ = cv2.calcOpticalFlowPyrLK(curr_grad, self._prev_grad, p1, None, **lk_params)
         if p0_back is None or st2 is None:
             return None, 0.0, 0.0, len(self._prev_pts), 0, None
 
@@ -179,7 +195,8 @@ class BeltMotionEstimator:
         dx_med = float(np.median(dx[inliers]))
         dy_med = float(np.median(dy[inliers]))
         inlier_ratio = n_inliers / max(n_valid, 1)
-        conf = float(inlier_ratio * min(1.0, n_valid / 100.0))
+        survive_ratio = n_valid / max(len(self._prev_pts), 1)
+        conf = float(inlier_ratio * min(1.0, n_valid / 100.0) * min(1.0, survive_ratio / 0.25))
         kept_pts = p1_good[inliers].reshape(-1, 1, 2).astype(np.float32)
         return dx_med, dy_med, conf, n_valid, n_inliers, kept_pts
 
@@ -250,13 +267,30 @@ class BeltMotionEstimator:
         dt = max(float(t - self._prev_t), 1e-4)
         self._prev_t = t
 
-        dx_lk, dy_lk, conf_lk, n_valid, n_inliers, kept_pts = self._lk_displacement(grad_u8)
+        f1_res: tuple[float | None, float] | None = None
+        n_prev = 0 if self._prev_pts is None else len(self._prev_pts)
+        pred_dx = self._v_belt * dt if self._has_v_init else 0.0
+        if self.cfg.max_features > 0 and n_prev >= 8 and (abs(pred_dx) > 0.015 or dt >= 0.12):
+            dx_f1, conf_f1 = self._phase_correlate_fallback(grad_u8, self._prev_grad)
+            f1_res = (dx_f1, conf_f1)
+            init_dx = dx_f1 if (dx_f1 is not None and conf_f1 >= 0.25) else 0.0
+            dx_lk, dy_lk, conf_lk, n_valid, n_inliers, kept_pts = self._lk_displacement(grad_u8, init_dx_m=init_dx)
+        else:
+            dx_lk, dy_lk, conf_lk, n_valid, n_inliers, kept_pts = self._lk_displacement(grad_u8)
+            if self.cfg.max_features > 0 and n_prev >= 20 and (n_valid < 0.25 * n_prev or conf_lk < 0.25):
+                dx_f1, conf_f1 = self._phase_correlate_fallback(grad_u8, self._prev_grad)
+                f1_res = (dx_f1, conf_f1)
+                if dx_f1 is not None and conf_f1 >= 0.25 and (dx_lk is None or abs(dx_f1 - dx_lk) > 0.015):
+                    dx_lk, dy_lk, conf_lk, n_valid, n_inliers, kept_pts = self._lk_displacement(grad_u8, init_dx_m=dx_f1)
+
         source = "LK"
         if dx_lk is not None and conf_lk >= 0.25:
             dS, conf, dy_out = dx_lk, conf_lk, dy_lk
             self._prev_patch = None
         else:
-            dx_f1, conf_f1 = self._phase_correlate_fallback(grad_u8, self._prev_grad)
+            if f1_res is None:
+                f1_res = self._phase_correlate_fallback(grad_u8, self._prev_grad)
+            dx_f1, conf_f1 = f1_res
             if dx_f1 is not None and conf_f1 >= 0.25:
                 dS, conf, dy_out = dx_f1, conf_f1, 0.0
                 source = "F1_PHASE"

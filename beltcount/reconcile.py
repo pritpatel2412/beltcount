@@ -29,6 +29,7 @@ class CountReconciler:
         self._pending_ledger_events: list[dict[str, Any]] = []
         self._reconciled_adjustment: int = 0
         self._disagreements: int = 0
+        self._prev_t: float | None = None
         self.count_conf: ConfBadge = "high"
         self.history: list[dict[str, Any]] = []
 
@@ -38,10 +39,10 @@ class CountReconciler:
             if ev["type"] == "COUNT":
                 self._pending_ledger_events.append(ev)
 
-    def _consume_run_ledger_counts(self, run: FluxRun) -> int:
-        """Match ledger COUNT events falling within [run.t_start - 0.15s, run.t_end + 0.15s]."""
-        lo_t = run.t_start - 0.15
-        hi_t = run.t_end + 0.15
+    def _consume_run_ledger_counts(self, run: FluxRun, t_curr: float | None = None, pad: float = 0.18) -> int:
+        """Match ledger COUNT events falling within the flux run window expanded for low-FPS frame step."""
+        lo_t = run.t_start - pad
+        hi_t = max(run.t_end + pad, (t_curr + 1e-4) if t_curr is not None else (run.t_end + pad))
         matched = 0
         remaining: list[dict[str, Any]] = []
         for ev in self._pending_ledger_events:
@@ -64,9 +65,12 @@ class CountReconciler:
         v_belt: float,
     ) -> ReconcileResult:
         """Reconcile closed flux run against ledger counts using spec §7 trust rules."""
+        dt_step = max(0.0, t - self._prev_t) if self._prev_t is not None else 0.0
+        self._prev_t = t
         event: dict[str, Any] | None = None
         if closed_run is not None:
-            n_ledger = self._consume_run_ledger_counts(closed_run)
+            pad = max(0.18, 1.3 * dt_step)
+            n_ledger = self._consume_run_ledger_counts(closed_run, t_curr=t, pad=pad)
             n_flux = closed_run.n_run
             if n_ledger == n_flux:
                 if self._disagreements == 0:
@@ -74,7 +78,10 @@ class CountReconciler:
             else:
                 self._disagreements += 1
                 is_long_blob = closed_run.max_raw_len_m > self.split_ratio * max(L_med, 0.03)
-                if n_flux > n_ledger and is_long_blob:
+                coarse_margin = min(0.5 * abs(v_belt) * dt_step, 0.04) if dt_step >= 0.14 else 0.0
+                # Prefer flux only when ledger truly undercounted an unsplit/partially split long blob
+                strict_excess = closed_run.run_len_m > (n_ledger + 0.55) * max(L_med, 0.03) + coarse_margin
+                if n_flux > n_ledger and is_long_blob and strict_excess:
                     preferred = "flux"
                     self._reconciled_adjustment += n_flux - n_ledger
                 else:

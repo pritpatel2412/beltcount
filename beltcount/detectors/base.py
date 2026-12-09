@@ -19,6 +19,7 @@ class Det:
     conf: float
     cls: int
     split: bool = False
+    split_idx: int = 0
 
     @property
     def bottom_center(self) -> tuple[float, float]:

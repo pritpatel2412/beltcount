@@ -92,6 +92,9 @@ class BeltLedger:
         self._next_id: int = 1
         self.count: int = 0
         self._prev_t: float | None = None
+        self._prev_det_t: float | None = None
+        self._det_dt: float = 0.04
+        self._counted_cache: list[tuple[float, int, float]] = []  # (b, cls, t)
         self._length_samples: deque[float] = deque(maxlen=100)
         x_min, x_max, _, _ = self.calib.roi_belt_bounds()
         self._roi_x_min = x_min
@@ -141,7 +144,8 @@ class BeltLedger:
 
         L_nom = self.L_nominal_m
         sigma_b = max(self.cfg.sigma_b_ratio * L_nom, 0.01)
-        gate_b = max(self.cfg.gate_b_ratio * L_nom, self.cfg.gate_b_min_m)
+        b_mult = 0.75 if self._det_dt >= 0.14 else self.cfg.gate_b_ratio
+        gate_b = max(b_mult * L_nom, self.cfg.gate_b_min_m)
         gate_y = max(self.cfg.gate_y_ratio * self.calib.W_obj_m, 0.04)
 
         n_tr, n_det = len(self.entries), len(dets)
@@ -191,7 +195,12 @@ class BeltLedger:
         entry.running_unseen_s = 0.0
         entry.split = entry.split or det.split
         entry.v_hist.append((t, x_img, S))
-        if not det.split and len_x < 1.8 * self.L_nominal_m:
+        border = min(0.08, 0.15 * max(self._roi_x_max - self._roi_x_min, 0.2))
+        if (
+            not det.split
+            and (self._roi_x_min + border <= x_img <= self._roi_x_max - border)
+            and 0.45 * self.calib.L_nominal_m < len_x < 1.8 * self.L_nominal_m
+        ):
             self._length_samples.append(len_x)
         if not entry.confirmed and entry.hits >= self.confirm_m:
             entry.confirmed = True
@@ -257,6 +266,15 @@ class BeltLedger:
             entry.slip_dur_s = 0.0
             entry.slip_active = False
 
+    def _is_deduped(self, b_val: float, cls_id: int, t: float) -> bool:
+        """Return True if a same-class counted entry within 0.55*L_nom was counted recently."""
+        self._counted_cache = [c for c in self._counted_cache if (t - c[2]) <= 4.0]
+        tol = 0.55 * self.L_nominal_m
+        return any(c_cls == cls_id and abs(b_val - c_b) <= tol for c_b, c_cls, _ in self._counted_cache)
+
+    def _record_counted(self, b_val: float, cls_id: int, t: float) -> None:
+        self._counted_cache.append((b_val, cls_id, t))
+
     def _process_crossings(
         self,
         entry: LedgerEntry,
@@ -265,6 +283,7 @@ class BeltLedger:
         v_belt: float,
         belt_state: BeltState,
         events: list[dict[str, Any]],
+        eff_ghost_s: float,
         was_matched: bool = True,
     ) -> None:
         """Evaluate prediction-driven forward and reverse line crossings."""
@@ -276,10 +295,39 @@ class BeltLedger:
 
         if entry.prev_X < x_c <= X_pred:
             if entry.confirmed:
-                if not entry.counted and entry.running_unseen_s <= self.cfg.ghost_s:
+                if not entry.counted and entry.running_unseen_s <= eff_ghost_s:
+                    if self._is_deduped(entry.b, entry.cls, t):
+                        entry.counted = True
+                        entry.crossed_pending = False
+                    else:
+                        entry.counted = True
+                        entry.crossed_pending = False
+                        self.count += 1
+                        self._record_counted(entry.b, entry.cls, t)
+                        events.append(
+                            {
+                                "t": t,
+                                "type": "COUNT",
+                                "id": entry.id,
+                                "count": self.count,
+                                "v_obj": entry.v_obj if entry.v_obj is not None else v_belt,
+                                "v_belt": v_belt,
+                                "conf": "high" if not entry.split else "med",
+                            }
+                        )
+            else:
+                entry.crossed_pending = True
+
+        elif entry.crossed_pending and entry.confirmed and not entry.counted and X_pred >= x_c:
+            if entry.running_unseen_s <= eff_ghost_s:
+                if self._is_deduped(entry.b, entry.cls, t):
+                    entry.counted = True
+                    entry.crossed_pending = False
+                else:
                     entry.counted = True
                     entry.crossed_pending = False
                     self.count += 1
+                    self._record_counted(entry.b, entry.cls, t)
                     events.append(
                         {
                             "t": t,
@@ -288,28 +336,9 @@ class BeltLedger:
                             "count": self.count,
                             "v_obj": entry.v_obj if entry.v_obj is not None else v_belt,
                             "v_belt": v_belt,
-                            "conf": "high" if not entry.split else "med",
+                            "conf": "med",
                         }
                     )
-            else:
-                entry.crossed_pending = True
-
-        elif entry.crossed_pending and entry.confirmed and not entry.counted and X_pred >= x_c:
-            if entry.running_unseen_s <= self.cfg.ghost_s:
-                entry.counted = True
-                entry.crossed_pending = False
-                self.count += 1
-                events.append(
-                    {
-                        "t": t,
-                        "type": "COUNT",
-                        "id": entry.id,
-                        "count": self.count,
-                        "v_obj": entry.v_obj if entry.v_obj is not None else v_belt,
-                        "v_belt": v_belt,
-                        "conf": "med",
-                    }
-                )
 
         if belt_state == "REVERSED" and entry.prev_X >= x_c > X_pred:
             entry.crossed_pending = False
@@ -317,6 +346,8 @@ class BeltLedger:
                 if self.cfg.net_count:
                     self.count = max(0, self.count - 1)
                 entry.counted = False
+                tol = 0.65 * self.L_nominal_m
+                self._counted_cache = [c for c in self._counted_cache if not (c[1] == entry.cls and abs(entry.b - c[0]) <= tol)]
                 events.append(
                     {
                         "t": t,
@@ -343,7 +374,12 @@ class BeltLedger:
             if j in matched_det or det.conf < self.cfg.tau_new:
                 continue
             b_det, x_img, y_img, len_x = det_info[j]
-            if not det.split and len_x < 1.8 * self.L_nominal_m:
+            border = min(0.08, 0.15 * max(self._roi_x_max - self._roi_x_min, 0.2))
+            if (
+                not det.split
+                and (self._roi_x_min + border <= x_img <= self._roi_x_max - border)
+                and 0.45 * self.calib.L_nominal_m < len_x < 1.8 * self.L_nominal_m
+            ):
                 self._length_samples.append(len_x)
             new_e = LedgerEntry(
                 id=self._next_id,
@@ -386,6 +422,14 @@ class BeltLedger:
 
         matched_tr: set[int] = set()
         if did_detect:
+            if self._prev_det_t is not None and t > self._prev_det_t:
+                self._det_dt = 0.5 * (t - self._prev_det_t) + 0.5 * self._det_dt
+            self._prev_det_t = t
+            self.confirm_m = (
+                self.cfg.confirm_hits_stride
+                if (self.det_stride > 1 or self._det_dt >= 0.14)
+                else self.cfg.confirm_hits
+            )
             det_info = [self._det_metrics(d, S) for d in dets]
             matches, matched_tr, matched_det = self._associate(dets, det_info, S)
             for tr_i, det_j in matches:
@@ -398,7 +442,7 @@ class BeltLedger:
                     entry.miss_streak += 1
             self._spawn_new_entries(dets, det_info, matched_det, matched_tr, t, S)
 
-        eff_ghost_s = max(self.cfg.ghost_s, self.det_stride * max(dt, 0.04) * 1.2)
+        eff_ghost_s = max(self.cfg.ghost_s, 10.0 * self._det_dt)
         kept: list[LedgerEntry] = []
         for idx, entry in enumerate(self.entries):
             was_matched = idx in matched_tr
@@ -406,7 +450,7 @@ class BeltLedger:
                 entry.running_unseen_s += dt
             X_pred = entry.b + S if self.use_belt_odom_assoc else entry.bbox_belt_x
             entry.X_pred = X_pred
-            self._process_crossings(entry, X_pred, t, v_belt, belt_state, events, was_matched=was_matched)
+            self._process_crossings(entry, X_pred, t, v_belt, belt_state, events, eff_ghost_s=eff_ghost_s, was_matched=was_matched)
             if not is_stopped:
                 entry.prev_X = X_pred
             if not entry.confirmed and did_detect and entry.miss_streak > 1:

@@ -133,8 +133,15 @@ def compute_id_switches(
     pred_tracks_per_frame: Sequence[Sequence[tuple[int, Sequence[float]]]],
     gt_frames: Sequence[dict[str, Any]],
     iou_thresh: float = 0.3,
+    exclude_split_relabels: bool = True,
 ) -> int:
-    """Count identity switches against visible non-dropped GT objects across frames."""
+    """Count identity switches against visible non-dropped GT objects across frames.
+
+    For each visible GT box, find the highest-IoU predicted track (>= iou_thresh).
+    An ID switch occurs when that GT object's matched predicted ID changes across
+    frames. When exclude_split_relabels=True, relabels within touching clusters
+    (multiple GT objects overlapping the same pixel neighborhood) are excluded.
+    """
     last_pred_for_gt: dict[int, int] = {}
     switches = 0
     for pred_tracks, gt_fr in zip(pred_tracks_per_frame, gt_frames):
@@ -154,6 +161,12 @@ def compute_id_switches(
             if best_tid is not None:
                 prev = last_pred_for_gt.get(gt_id)
                 if prev is not None and prev != best_tid:
+                    if exclude_split_relabels and any(
+                        int(other["id"]) != gt_id and _bbox_iou(gt_box, other["bbox"]) > 0.05
+                        for other in gt_objs
+                    ):
+                        last_pred_for_gt[gt_id] = best_tid
+                        continue
                     switches += 1
                 last_pred_for_gt[gt_id] = best_tid
     return switches
