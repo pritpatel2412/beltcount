@@ -1,0 +1,27 @@
+scenarios:
+  regular:
+    description: "Constant speed, even object spacing (sanity baseline)"
+    duration_s: 120.0
+    v_nom: 0.36
+    speed_profile: "constant"
+    spacing_mode: "regular"
+    spacing_m: 0.50
+    tilt_deg: 30.0
+    yaw_deg: 6.0
+    noise_sigma: 3.0
+    crf: 28
+    seed: 101
+
+  uneven:
+    description: "Constant speed, random gaps including very small non-touching gaps"
+    duration_s: 120.0
+    v_nom: 0.36
+    speed_profile: "constant"
+    spacing_mode: "uneven"
+    spacing_min_m: 0.035
+    spacing_max_m: 0.65
+    tilt_deg: 34.0
+    yaw_deg: -7.0
+    noise_sigma: 3.0
+    crf: 28
+    seed: 102
