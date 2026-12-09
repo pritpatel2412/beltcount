@@ -20,42 +20,34 @@ def plot_fps_robustness(
     summary_rows: Sequence[dict[str, Any]],
     out_path: str | Path,
 ) -> Path:
-    """Plot mean count error (%) vs input FPS {25, 15, 10, 5} for Baseline A vs Ours B."""
+    """Plot mean count error (%) vs input FPS {25, 15, 10, 5} for A-default, A-tuned, and Ours B."""
     fps_vals = sorted({int(r["fps"]) for r in summary_rows}, reverse=True)
-    mean_a = [
-        float(np.mean([r["err_pct_a"] for r in summary_rows if int(r["fps"]) == f]))
-        for f in fps_vals
-    ]
-    mean_b = [
-        float(np.mean([r["err_pct_b"] for r in summary_rows if int(r["fps"]) == f]))
-        for f in fps_vals
-    ]
-    max_a = [
-        float(np.max([r["err_pct_a"] for r in summary_rows if int(r["fps"]) == f]))
-        for f in fps_vals
-    ]
-    max_b = [
-        float(np.max([r["err_pct_b"] for r in summary_rows if int(r["fps"]) == f]))
-        for f in fps_vals
-    ]
+    n_scenarios = len({r["scenario"] for r in summary_rows})
 
-    fig, ax = plt.subplots(figsize=(7.5, 4.6), dpi=150)
+    def _agg(key: str) -> list[float]:
+        return [float(np.mean([r[key] for r in summary_rows if int(r["fps"]) == f])) for f in fps_vals]
+
+    mean_ad = _agg("err_pct_a_def")
+    mean_at = _agg("err_pct_a_tuned")
+    mean_b = _agg("err_pct_b")
+
+    fig, ax = plt.subplots(figsize=(7.8, 4.7), dpi=150)
     x = np.arange(len(fps_vals))
-    ax.plot(x, mean_a, "o--", color="#d95f02", linewidth=2.2, markersize=7, label="Baseline A (ByteTrack + pixel line) — mean")
-    ax.plot(x, mean_b, "s-", color="#1b9e77", linewidth=2.4, markersize=7, label="Ours B (Belt-Frame Ledger + Flux) — mean")
-    ax.fill_between(x, mean_a, max_a, color="#d95f02", alpha=0.14, label="Baseline A max bound")
-    ax.fill_between(x, mean_b, max_b, color="#1b9e77", alpha=0.14, label="Ours B max bound")
+    ax.plot(x, mean_ad, "o:", color="#d95f02", linewidth=2.0, markersize=6, label="Baseline A-default (ByteTrack)")
+    ax.plot(x, mean_at, "^--", color="#7570b3", linewidth=2.2, markersize=6.5, label="Baseline A-tuned (5 FPS grid)")
+    ax.plot(x, mean_b, "s-", color="#1b9e77", linewidth=2.4, markersize=7, label="Ours B (Belt-Frame Ledger + Flux)")
 
-    for xi, ya, yb in zip(x, mean_a, mean_b):
-        ax.annotate(f"{ya:.1f}%", (xi, ya), textcoords="offset points", xytext=(0, 8), ha="center", fontsize=8, color="#a04000")
-        ax.annotate(f"{yb:.1f}%", (xi, yb), textcoords="offset points", xytext=(0, -14), ha="center", fontsize=8, color="#11664d")
+    for xi, yad, yat, yb in zip(x, mean_ad, mean_at, mean_b):
+        ax.annotate(f"{yad:.1f}%", (xi, yad), textcoords="offset points", xytext=(-10, 7), ha="center", fontsize=8, color="#a04000")
+        ax.annotate(f"{yat:.1f}%", (xi, yat), textcoords="offset points", xytext=(14, 7), ha="center", fontsize=8, color="#4e4988")
+        ax.annotate(f"{yb:.1f}%", (xi, yb), textcoords="offset points", xytext=(0, 7), ha="center", fontsize=8, color="#11664d")
 
     ax.set_xticks(x)
     ax.set_xticklabels([f"{f} FPS" for f in fps_vals])
     ax.set_xlabel("Input Video Frame Rate (FPS)")
     ax.set_ylabel("Mean Count Error (%)")
-    ax.set_title("FPS Robustness: Count Error vs Frame Rate (8 Scenarios)")
-    ax.set_ylim(bottom=-1.0)
+    ax.set_title(f"FPS Robustness: Count Error vs Frame Rate ({n_scenarios} Sim Scenarios; Detections: HSV)")
+    ax.set_ylim(0.0, max(max(mean_ad + mean_at + mean_b) * 1.15, 12.0))
     ax.grid(True, linestyle=":", alpha=0.6)
     ax.legend(loc="upper left", fontsize=8.5)
     fig.tight_layout()
@@ -71,30 +63,26 @@ def plot_compute_pareto(
     pareto_rows: Sequence[dict[str, Any]],
     out_path: str | Path,
 ) -> Path:
-    """Plot Count Error (%) vs amortized CPU ms/frame across detector stride {1,2,3,5}."""
-    fig, ax = plt.subplots(figsize=(7.5, 4.6), dpi=150)
+    """Plot Count Error (%) vs CPU ms/frame across detector stride {1,2,3,5} for HSV sim."""
+    fig, ax = plt.subplots(figsize=(7.6, 4.6), dpi=150)
 
-    for backend_label, key, color, marker in (
-        ("YOLO26n (imgsz=640) + Ledger", "ms_yolo640", "#386cb0", "o"),
-        ("YOLO26n (imgsz=480) + Ledger", "ms_yolo480", "#7570b3", "^"),
-        ("HSV+CC + Ledger", "ms_hsv", "#1b9e77", "s"),
-    ):
-        xs = [float(r[key]) for r in pareto_rows if key in r]
-        ys = [float(r["mean_err_pct"]) for r in pareto_rows if key in r]
-        strides = [int(r["stride"]) for r in pareto_rows if key in r]
-        if not xs:
-            continue
-        ax.plot(xs, ys, marker=marker, linestyle="-", color=color, linewidth=2.0, markersize=7, label=backend_label)
-        for xv, yv, st in zip(xs, ys, strides):
-            ax.annotate(f"s={st}", (xv, yv), textcoords="offset points", xytext=(5, 6), fontsize=8, color=color)
+    xs = [float(r["ms_hsv"]) for r in pareto_rows]
+    ys = [float(r["mean_err_pct"]) for r in pareto_rows]
+    strides = [int(r["stride"]) for r in pareto_rows]
+    ax.plot(xs, ys, marker="s", linestyle="-", color="#1b9e77", linewidth=2.2, markersize=7, label="HSV+CC + Belt-Frame Ledger")
+    for xv, yv, st in zip(xs, ys, strides):
+        ax.annotate(f"stride={st}", (xv, yv), textcoords="offset points", xytext=(6, 6), fontsize=8.5, color="#11664d")
 
-    ax.axvline(66.7, color="#999999", linestyle="--", linewidth=1.2, label="15 FPS real-time budget (66.7 ms)")
+    ax.axvline(66.7, color="#666666", linestyle="--", linewidth=1.2)
+    y_top = max(max(ys) * 1.25, 2.0)
+    ax.text(65.5, y_top * 0.92, "15 FPS budget (66.7 ms)", rotation=90, va="top", ha="right", fontsize=8, color="#555555")
     ax.set_xlabel("Amortized CPU Compute Time (ms / frame)")
     ax.set_ylabel("Mean Count Error Across Stress Subset (%)")
-    ax.set_title("Accuracy vs CPU Compute Pareto (Detector Stride 1, 2, 3, 5)")
-    ax.set_ylim(bottom=-0.5)
+    ax.set_title("Accuracy vs CPU Compute — Sim\naccuracy: HSV detections (sim); latency: measured per backend", fontsize=10.5)
+    ax.set_ylim(0.0, y_top)
+    ax.set_xlim(left=0.0, right=max(max(xs) + 10.0, 72.0))
     ax.grid(True, linestyle=":", alpha=0.6)
-    ax.legend(loc="upper right", fontsize=8.5)
+    ax.legend(loc="upper left", fontsize=8.5)
     fig.tight_layout()
 
     out = Path(out_path)

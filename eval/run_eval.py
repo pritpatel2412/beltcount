@@ -15,6 +15,7 @@ from typing import Any, Sequence
 
 import cv2
 import numpy as np
+import yaml
 
 from baselines.bytetrack_line import ByteTrackLineBaseline
 from beltcount.belt_motion import BeltMotionEstimator
@@ -95,10 +96,15 @@ def _extract_video_cache(video_path: Path, gt: dict[str, Any], cal: BeltCalibrat
 
 
 def _run_baseline_a(
-    cached: list[dict[str, Any]], gt: dict[str, Any], cal: BeltCalibration, fps: float
+    cached: list[dict[str, Any]],
+    gt: dict[str, Any],
+    cal: BeltCalibration,
+    fps: float,
+    params: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Run Baseline A (ByteTrack + pixel line crossing) on cached detections."""
-    base = ByteTrackLineBaseline(cal, fps=fps)
+    kwargs = dict(params) if params else {}
+    base = ByteTrackLineBaseline(cal, fps=fps, **kwargs)
     ts, v_preds, tracks_pf = [], [], []
     cnt = 0
     for item in cached:
@@ -120,6 +126,7 @@ def _run_baseline_a(
         "belt_mape": compute_belt_speed_mape(ts, v_preds, v_gt),
         "obj_mape": compute_object_speed_mape(base.count_events, gt["objects"]),
         "id_switches": compute_id_switches(tracks_pf, gt["frames"][: len(cached)]),
+        "total_tracks": base.total_tracks_seen,
     }
 
 
@@ -191,29 +198,41 @@ def _run_ours_variant(
     }
 
 
-def _eval_one_job(task: tuple[str, dict[str, Any], int, str, float | None, bool]) -> dict[str, Any]:
-    """Worker evaluating one (scenario, fps) clip including A, B, ablations, and strides."""
+def _eval_one_job(task: tuple[str, dict[str, Any], int, str, float | None, bool, dict[str, Any] | None]) -> dict[str, Any]:
+    """Worker evaluating one (scenario, fps) clip including A-default, A-tuned, B, ablations, and strides."""
     cv2.setNumThreads(1)
-    name, sc, fps, cache_dir_str, dur, in_matrix = task
+    name, sc, fps, cache_dir_str, dur, in_matrix, tuned_params = task
     cache_dir = Path(cache_dir_str)
     vp, gp = generate_scenario(name, sc, cache_dir, fps=float(fps), duration_override=dur)
     gt = json.loads(gp.read_text(encoding="utf-8"))
     cal = _calib_from_gt(gt)
 
     cached = _extract_video_cache(vp, gt, cal)
-    res_a = _run_baseline_a(cached, gt, cal, fps=float(fps))
+    res_ad = _run_baseline_a(cached, gt, cal, fps=float(fps), params=None)
+    res_at = _run_baseline_a(cached, gt, cal, fps=float(fps), params=tuned_params)
     res_b = _run_ours_variant(cached, gt, cal, det_stride=1, use_flux=True)
+
+    notes = []
+    if res_ad["total_tracks"] == 0:
+        notes.append("A-def 0 tracks")
+    if res_at["total_tracks"] == 0:
+        notes.append("A-tuned 0 tracks")
 
     row = {
         "scenario": name,
         "fps": fps,
+        "det_backend_used_for_detections": "hsv_cc (sim)",
         "gt": gt["true_count"],
-        "cnt_a": res_a["count"],
-        "err_a": res_a["err"],
-        "err_pct_a": res_a["err_pct"],
-        "bmape_a": res_a["belt_mape"],
-        "omape_a": res_a["obj_mape"],
-        "idsw_a": res_a["id_switches"],
+        "cnt_a_def": res_ad["count"],
+        "err_a_def": res_ad["err"],
+        "err_pct_a_def": res_ad["err_pct"],
+        "bmape_a_def": res_ad["belt_mape"],
+        "omape_a_def": res_ad["obj_mape"],
+        "cnt_a_tuned": res_at["count"],
+        "err_a_tuned": res_at["err"],
+        "err_pct_a_tuned": res_at["err_pct"],
+        "bmape_a_tuned": res_at["belt_mape"],
+        "omape_a_tuned": res_at["obj_mape"],
         "cnt_b": res_b["count"],
         "err_b": res_b["err"],
         "err_pct_b": res_b["err_pct"],
@@ -222,6 +241,7 @@ def _eval_one_job(task: tuple[str, dict[str, Any], int, str, float | None, bool]
         "idsw_b": res_b["id_switches"],
         "stop_lat_mean": res_b["stop_lat_mean"],
         "stop_lat_max": res_b["stop_lat_max"],
+        "note": "; ".join(notes),
     }
 
     ablations: list[dict[str, Any]] = []
@@ -298,6 +318,10 @@ def _bench_stage_timings(sample_video: Path, cal: BeltCalibration) -> dict[str, 
     return out
 
 
+def _fmt_pct(val: float | None) -> str:
+    return "N/A" if val is None else f"{val:.2f}%"
+
+
 def _write_markdown_reports(
     out_dir: Path,
     main_rows: list[dict[str, Any]],
@@ -310,29 +334,30 @@ def _write_markdown_reports(
         "",
         meta,
         "",
-        "## 1. Scenario × FPS: Baseline A (ByteTrack + pixel line) vs Ours B (Belt-Frame Ledger + Flux)",
+        "## 1. Scenario × FPS: A-default vs A-tuned vs Ours B (Belt-Frame Ledger + Flux)",
         "",
-        "| Scenario | FPS | GT | A Count | A Err (%) | A Belt MAPE | A Obj MAPE | A IDSw | B Count | B Err (%) | B Belt MAPE | B Obj MAPE | B IDSw |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "| Scenario | FPS | Det Backend | GT | A-def Err (%) | A-def Belt/Obj MAPE | A-tuned Err (%) | A-tuned Belt/Obj MAPE | B Count | B Err (%) | B Belt/Obj MAPE | B IDSw | Note |",
+        "|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
     ]
     for r in main_rows:
         lines.append(
-            f"| {r['scenario']} | {r['fps']} | {r['gt']} | "
-            f"{r['cnt_a']} | {r['err_a']} ({r['err_pct_a']:.1f}%) | {r['bmape_a']:.2f}% | {r['omape_a']:.2f}% | {r['idsw_a']} | "
-            f"{r['cnt_b']} | {r['err_b']} ({r['err_pct_b']:.1f}%) | {r['bmape_b']:.2f}% | {r['omape_b']:.2f}% | {r['idsw_b']} |"
+            f"| {r['scenario']} | {r['fps']} | {r['det_backend_used_for_detections']} | {r['gt']} | "
+            f"{r['err_a_def']} ({r['err_pct_a_def']:.1f}%) | {_fmt_pct(r['bmape_a_def'])} / {_fmt_pct(r['omape_a_def'])} | "
+            f"{r['err_a_tuned']} ({r['err_pct_a_tuned']:.1f}%) | {_fmt_pct(r['bmape_a_tuned'])} / {_fmt_pct(r['omape_a_tuned'])} | "
+            f"{r['cnt_b']} | {r['err_b']} ({r['err_pct_b']:.1f}%) | {_fmt_pct(r['bmape_b'])} / {_fmt_pct(r['omape_b'])} | {r['idsw_b']} | {r['note']} |"
         )
 
     lines.extend([
         "",
-        "## 2. Ablations (10 FPS & 25 FPS Stress Subset)",
+        "## 2. Ablations (10 FPS & 25 FPS Stress Subset, Detections: `hsv_cc (sim)`)",
         "",
-        "| Scenario | FPS | Variant | GT | Pred | Err (%) | Obj MAPE | IDSw |",
-        "|---|---:|---|---:|---:|---:|---:|---:|",
+        "| Scenario | FPS | Det Backend | Variant | GT | Pred | Err (%) | Obj MAPE | IDSw |",
+        "|---|---:|---|---|---:|---:|---:|---:|---:|",
     ])
     for r in ablation_rows:
         lines.append(
-            f"| {r['scenario']} | {r['fps']} | {r['variant']} | {r['gt']} | "
-            f"{r['count']} | {r['err']} ({r['err_pct']:.1f}%) | {r['obj_mape']:.2f}% | {r['id_switches']} |"
+            f"| {r['scenario']} | {r['fps']} | hsv_cc (sim) | {r['variant']} | {r['gt']} | "
+            f"{r['count']} | {r['err']} ({r['err_pct']:.1f}%) | {_fmt_pct(r['obj_mape'])} | {r['id_switches']} |"
         )
     (out_dir / "metrics.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -360,14 +385,17 @@ def run_eval(duration_s: float | None = None, quick: bool = False, workers: int 
     out_dir.mkdir(parents=True, exist_ok=True)
     cache_dir.mkdir(parents=True, exist_ok=True)
 
+    tuned_cfg_path = Path("configs/baseline_tuned.yaml")
+    tuned_params = yaml.safe_load(tuned_cfg_path.read_text(encoding="utf-8")) if tuned_cfg_path.exists() else None
+
     fps_matrix = [25, 10, 5]
     all_fps = [25, 15, 10, 5]
-    jobs: list[tuple[str, dict[str, Any], int, str, float | None, bool]] = []
+    jobs: list[tuple[str, dict[str, Any], int, str, float | None, bool, dict[str, Any] | None]] = []
     for name, sc in scenarios.items():
         for fps in all_fps:
             if fps == 15 and name not in ("regular", "uneven", "stop_start", "detector_dropout", "touching"):
                 continue
-            jobs.append((name, sc, fps, str(cache_dir), dur, fps in fps_matrix))
+            jobs.append((name, sc, fps, str(cache_dir), dur, fps in fps_matrix, tuned_params))
 
     results: list[dict[str, Any]] = []
     if workers > 1:
@@ -377,13 +405,13 @@ def run_eval(duration_s: float | None = None, quick: bool = False, workers: int 
                 res = fut.result()
                 results.append(res)
                 r = res["row"]
-                print(f"[{idx}/{len(jobs)}] {r['scenario']}@{r['fps']}fps: A_err={r['err_a']} B_err={r['err_b']}", flush=True)
+                print(f"[{idx}/{len(jobs)}] {r['scenario']}@{r['fps']}fps: Adef={r['err_a_def']} Atuned={r['err_a_tuned']} B={r['err_b']}", flush=True)
     else:
         for idx, j in enumerate(jobs, 1):
             res = _eval_one_job(j)
             results.append(res)
             r = res["row"]
-            print(f"[{idx}/{len(jobs)}] {r['scenario']}@{r['fps']}fps: A_err={r['err_a']} B_err={r['err_b']}", flush=True)
+            print(f"[{idx}/{len(jobs)}] {r['scenario']}@{r['fps']}fps: Adef={r['err_a_def']} Atuned={r['err_a_tuned']} B={r['err_b']}", flush=True)
 
     order = {(name, fps): i for i, (name, _, fps, *_rest) in enumerate(jobs)}
     results.sort(key=lambda d: order[(d["row"]["scenario"], d["row"]["fps"])])
@@ -401,18 +429,20 @@ def run_eval(duration_s: float | None = None, quick: bool = False, workers: int 
     timing = _bench_stage_timings(Path(ref["vp"]), _calib_from_gt(ref_gt))
 
     base_non_det = timing["motion"]["median"] + timing["state"]["median"] + timing["ledger"]["median"]
-    pareto_rows = []
-    for st in (1, 2, 3, 5):
-        pr: dict[str, Any] = {
+    pareto_rows = [
+        {
             "stride": st,
+            "det_backend_used_for_detections": "hsv_cc (sim)",
             "mean_err_pct": round(float(np.mean(stride_errs[st])), 3),
             "ms_hsv": round(base_non_det + timing["detect_hsv_cc"]["median"] / st, 2),
         }
-        if "detect_yolo26n_640" in timing:
-            pr["ms_yolo640"] = round(base_non_det + timing["detect_yolo26n_640"]["median"] / st, 2)
-        if "detect_yolo26n_480" in timing:
-            pr["ms_yolo480"] = round(base_non_det + timing["detect_yolo26n_480"]["median"] / st, 2)
-        pareto_rows.append(pr)
+        for st in (1, 2, 3, 5)
+    ]
+
+    with (out_dir / "pareto_data.csv").open("w", newline="", encoding="utf-8") as fp:
+        w = csv.DictWriter(fp, fieldnames=list(pareto_rows[0].keys()))
+        w.writeheader()
+        w.writerows(pareto_rows)
 
     with (out_dir / "metrics.csv").open("w", newline="", encoding="utf-8") as fp:
         w = csv.DictWriter(fp, fieldnames=list(main_rows[0].keys()))
