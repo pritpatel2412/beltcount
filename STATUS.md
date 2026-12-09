@@ -1,6 +1,6 @@
 # Project Status (`STATUS.md`)
 
-Updated: 2026-12-09 18:35 IST
+Updated: 2026-12-09 18:50 IST
 
 ## Phase Tracker
 | Phase | Tag | Commit | State |
@@ -14,8 +14,9 @@ Updated: 2026-12-09 18:35 IST
 | Phase 5 — Pipeline & HUD | `phase-5` | `a46527b` | DONE |
 | Phase 6 — Touching, Flux & Reconcile | `phase-6` | `c61a12a` | DONE |
 | Phase 7 — Eval Suite | `phase-7` | `6125f84` | DONE |
-| Phase 8 — Analytics & Expected | `phase-8` | (Phase 8 commit) | DONE |
-| Phase 9 — Edge Optimization | `phase-9` | — | PENDING |
+| Phase 8 — Analytics & Expected | `phase-8` | `101be76` | DONE |
+| Phase 9 — Edge Optimization | `phase-9` | (Phase 9 commit) | DONE |
+| Phase 10 — Polish & Submission | `phase-10` | — | PENDING |
 | Phase 6 — Touching, Flux & Reconcile | `phase-6` | — | PENDING |
 | Phase 7 — Eval Suite | `phase-7` | — | PENDING |
 | Phase 8 — Analytics & Expected | `phase-8` | — | PENDING |
@@ -25,13 +26,14 @@ Updated: 2026-12-09 18:35 IST
 ## Git / Remote Log
 - `PUSH_BLOCKED`: No GitHub remote `origin` URL provided yet and `gh auth status` reports not logged in. Committing locally on `main` and retrying push once `origin` and credentials exist (`DECISIONS #2`).
 
-## Latest Update — 2026-12-09 (Phase 8)
-- **Done**: Implemented `beltcount/analytics.py` (`BeltAnalytics` for 30 s / 5 min throughput, belt utilisation %, downtime stats, mean physical spacing, and `--expected N` `SHORTFALL`/`OVERAGE`/`ON_TARGET` alerts), wired into `pipeline.py` (`summary.json` + `events.jsonl`) and `hud.py`, plus unit tests in `tests/test_analytics.py`.
-- **Measured**: Full `pytest -q` suite verified green (`28 passed`) including analytics and pipeline integration checks.
-- **Not done**: Phase 9 (INT8/OpenVINO edge bench), Phase 10 (README + polish); real clips (`samples/real/` not yet supplied); remote push (`PUSH_BLOCKED`).
-- **Next**: Phase 9 — INT8 / OpenVINO edge optimization benchmark (`results/edge_bench.md`), then Phase 10 polish.
+## Latest Update — 2026-12-09 (Phase 9)
+- **Done**: Added `tools/edge_bench.py` for static U8S8 QDQ INT8 quantization (`onnxruntime.quantization`) and benchmarked FP32 vs INT8 at `imgsz=640` and `480`, writing `results/edge_bench.md`.
+- **Measured**: `yolo26n` size `9.98 MB -> 3.02 MB` (640) and `9.91 MB -> 2.95 MB` (480), `0` held-out detection delta (`bus.jpg`, `zidane.jpg`), mean conf delta `-0.0039` / `-0.0013`. Latency on ORT CPU EP: `640` FP32 `46.82 ms` vs INT8 `48.65 ms` (`0.96×`), `480` FP32 `28.19 ms` (`1.66×` faster than 640) vs INT8 `27.81 ms` (`1.01×`). `pytest -q`: `28 passed`.
+- **Not done**: Phase 10 (`README.md`, Mermaid diagram, `scripts/make_cctv_clip.sh`, `LICENSE`, `samples/out/`); real clips (`samples/real/`); remote push (`PUSH_BLOCKED`).
+- **Next**: Phase 10 — final documentation, architecture diagram, `scripts/make_cctv_clip.sh`, sample outputs, clean zip verification.
 
 ### History
+- **2026-12-09 (Phase 8)**: `BeltAnalytics` OEE + `--expected` alerts (`101be76`, tag `phase-8`, `28 passed`).
 - **2026-12-09 (Phase 7)**: Full 120 s eval suite (`6125f84`, tag `phase-7`, `798.3 s` runtime; `0.0%` B count error 8/8 @ 25 FPS, `6.2%` vs `91.1%` A @ 5 FPS).
 - **2026-12-09 (Phase 6)**: Touching splitter, flux counter, reconciler (`c61a12a`, tag `phase-6`, `25 passed`, `touching` 0 error).
 - **2026-12-09 (Phase 5)**: Threaded capture, HUD + sparklines, full pipeline (`a46527b`, tag `phase-5`, `22 passed`, 120 s `stop_start` `72/72` @ `24.53 FPS`).
