@@ -96,8 +96,11 @@ def compute_object_speed_mape(
     count_events: Sequence[dict[str, Any]],
     gt_objects: Sequence[dict[str, Any]],
     tol_s: float = 0.6,
-) -> float:
-    """Match predicted crossing events to GT forward crossings and compute v_obj MAPE (%)."""
+) -> float | None:
+    """Match predicted crossing events to GT forward crossings and compute v_obj MAPE (%).
+
+    Returns None when no valid predicted crossing events exist (undefined).
+    """
     gt_crossings = [
         (float(c["t"]), float(c["v_obj"]))
         for obj in gt_objects
@@ -105,7 +108,7 @@ def compute_object_speed_mape(
         if int(c.get("dir", 1)) == 1 and abs(float(c.get("v_obj", 0.0))) > 0.05
     ]
     if not count_events or not gt_crossings:
-        return 0.0
+        return None
     errs: list[float] = []
     used: set[int] = set()
     for ev in count_events:
@@ -123,7 +126,7 @@ def compute_object_speed_mape(
             used.add(best_j)
             v_gt = gt_crossings[best_j][1]
             errs.append(abs(v_ev - v_gt) / abs(v_gt) * 100.0)
-    return round(float(np.mean(errs)), 3) if errs else 0.0
+    return round(float(np.mean(errs)), 3) if errs else None
 
 
 def compute_id_switches(

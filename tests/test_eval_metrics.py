@@ -41,6 +41,7 @@ def test_eval_metrics_calculations() -> None:
         [{"crossings": [{"t": 2.0, "v_obj": 0.40, "dir": 1}]}],
     )
     assert mape_obj == pytest.approx(5.0)
+    assert compute_object_speed_mape([], [{"crossings": [{"t": 2.0, "v_obj": 0.40, "dir": 1}]}]) is None
 
     gt_frames = [
         {"objects": [{"id": 1, "bbox": [10, 10, 50, 50], "dropped": False}]},
