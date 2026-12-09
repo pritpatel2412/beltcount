@@ -59,3 +59,29 @@ def test_end_to_end_pipeline_and_outputs(tmp_path: Path) -> None:
 
     ev_lines = (run_dir / "events.jsonl").read_text(encoding="utf-8").strip().splitlines()
     assert any(json.loads(ln)["type"] == "COUNT" for ln in ev_lines)
+
+
+def test_hud_source_kind_and_stopped_border() -> None:
+    import numpy as np
+    from beltcount.calib import BeltCalibration
+    from beltcount.hud import HudRenderer
+    from beltcount.pipeline import _infer_source_kind
+    from beltcount.run import build_parser
+
+    assert _infer_source_kind("samples/sim/regular_25fps.mp4", None) == "SIM"
+    assert _infer_source_kind("samples/real/clip1_tune.mp4", None) == "REAL"
+    assert _infer_source_kind("samples/sim/foo.mp4", "real") == "REAL"
+    args = build_parser().parse_args(["--video", "v.mp4", "--source-kind", "real"])
+    assert args.source_kind == "real"
+
+    cal = BeltCalibration(
+        H=np.eye(3),
+        roi_poly_px=np.array([[40, 200], [1200, 200], [1200, 560], [40, 560]], dtype=float),
+        count_line_px=np.array([[640, 200], [640, 560]], dtype=float),
+        count_line_X=0.80,
+    )
+    hud = HudRenderer(cal, expected=72, source_kind="REAL")
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    out = hud.render(frame, 5.0, 13, "high", 0.0, "STOPPED", 0.36, [], 25.0, {"motion": 5.0, "detect": 4.0, "total": 10.0}, ["SPLIT", "LOW_TEXTURE"], stopped_s=2.1)
+    # Red border check on STOPPED state (BGR pixel at border)
+    assert out[3, 640, 2] > 180 and out[3, 640, 0] < 90

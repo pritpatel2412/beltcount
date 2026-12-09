@@ -58,6 +58,8 @@ class FrameCapture:
 
         reported_fps = float(self._cap.get(cv2.CAP_PROP_FPS) or 0.0)
         self.source_fps = reported_fps if reported_fps > 0.5 else self.fps_hint
+        raw_count = int(self._cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+        self.total_frames = raw_count if (not self.is_live and raw_count > 0) else 0
         self._queue: queue.Queue[FramePacket | None] = queue.Queue(maxsize=2 if self.is_live else 8)
         self._stop_evt = threading.Event()
         self._thread = threading.Thread(target=self._reader_loop, daemon=True)

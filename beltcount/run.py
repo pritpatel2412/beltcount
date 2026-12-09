@@ -20,6 +20,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--det-stride", type=int, default=None, help="Run detector every N frames")
     parser.add_argument("--fps-cap", type=float, default=None, help="Optional processing FPS cap")
     parser.add_argument("--expected", type=int, default=None, help="Expected dispatch order count N")
+    parser.add_argument("--source-kind", choices=["sim", "real"], default=None, help="HUD badge (auto-inferred if omitted)")
     parser.add_argument("--headless", action="store_true", help="Disable live OpenCV display window")
     parser.add_argument("--save", default=None, help="Output directory override (default from config)")
     parser.add_argument("--log-level", default="INFO", help="Logging verbosity")
@@ -51,6 +52,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         cfg=cfg,
         fps_cap=args.fps_cap,
         expected=args.expected,
+        source_kind=args.source_kind,
     )
     print(
         f"Done: count={summary['final_count']} ({summary['count_conf']}) | "

@@ -138,11 +138,24 @@ def _build_summary(
     }
 
 
+def _infer_source_kind(video: str | int, explicit: str | None) -> str:
+    """Resolve SIM or REAL HUD badge from --source-kind or video path."""
+    if explicit:
+        return explicit.strip().upper()
+    s = str(video).lower()
+    if any(tok in s for tok in ("samples/sim", "samples\\sim", "_sim", "eval_120s", "hud_sim")):
+        return "SIM"
+    if Path(s).name.startswith(("regular", "uneven", "touching", "ramp", "stop_start", "reverse", "light", "detector_dropout", "phantom")):
+        return "SIM"
+    return "REAL"
+
+
 def run_pipeline(
     video: str | int,
     cfg: AppConfig,
     fps_cap: float | None = None,
     expected: int | None = None,
+    source_kind: str | None = None,
 ) -> dict[str, Any]:
     """Execute full beltcount pipeline and persist annotated video, CSV, JSONL, and summary."""
     cal = BeltCalibration.from_config(cfg.calib)
@@ -163,7 +176,7 @@ def run_pipeline(
     flux = FluxCounter(cal, cfg.flux) if cfg.flux.enable_flux else None
     reconciler = CountReconciler(cfg.ledger.split_ratio) if cfg.flux.enable_flux else None
     analytics = BeltAnalytics(expected=expected)
-    hud = HudRenderer(cal, expected=expected)
+    hud = HudRenderer(cal, expected=expected, source_kind=_infer_source_kind(video, source_kind))
 
     detector = None
     writer_mp4: _AnnotatedWriter | None = None
@@ -176,6 +189,8 @@ def run_pipeline(
     ledger_count = 0
     flux_count = 0
     count_conf = "high"
+    stopped_since_t: float | None = None
+    reconciled_until_t: float = -1.0
     last_t = 0.0
     n_frames = 0
 
@@ -240,11 +255,26 @@ def run_pipeline(
                 frame_flags = list(mo.flags)
                 if any(tr.split for tr in lo.active_tracks):
                     frame_flags.append("SPLIT")
+                if flux is not None and reconciler is not None and rr.event is not None:
+                    reconciled_until_t = max(reconciled_until_t, t + 1.5)
                 if an_snap.order_alert == "OVERAGE":
                     frame_flags.append("OVERAGE")
                 for fl in frame_flags:
                     flags_counts[fl] = flags_counts.get(fl, 0) + 1
                 prev_flags = _emit_events(ev_writer, raw_events, f_idx, t, mo.v_belt, final_count, frame_flags, prev_flags)
+
+                if so.state == "STOPPED":
+                    if stopped_since_t is None:
+                        stopped_since_t = t
+                    stopped_s = max(0.0, t - stopped_since_t)
+                else:
+                    stopped_since_t = None
+                    stopped_s = 0.0
+
+                hud_flags = list(frame_flags)
+                if t <= reconciled_until_t:
+                    hud_flags.append("RECONCILED")
+                is_end = cap.total_frames > 0 and (f_idx + 1 >= cap.total_frames)
 
                 conf_vs = [tr.v_obj for tr in lo.active_tracks if tr.confirmed and tr.v_obj is not None]
                 last_v_hint = float(np.median(conf_vs)) if conf_vs else None
@@ -256,7 +286,8 @@ def run_pipeline(
                 fps_est = 1000.0 / max(stage_cur["total"], 1e-3)
                 annotated = hud.render(
                     frame, t, final_count, count_conf, mo.v_belt, so.state, so.v_nom,
-                    lo.active_tracks, fps_est, stage_cur, frame_flags, analytics=an_snap,
+                    lo.active_tracks, fps_est, stage_cur, hud_flags, analytics=an_snap,
+                    stopped_s=stopped_s, is_end=is_end,
                 )
                 ms_hud = (time.perf_counter() - t3) * 1000.0
                 ms_total = (time.perf_counter() - t_frame0) * 1000.0
