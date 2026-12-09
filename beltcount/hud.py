@@ -8,6 +8,7 @@ from typing import Sequence
 import cv2
 import numpy as np
 
+from beltcount.analytics import AnalyticsSnapshot
 from beltcount.belt_state import BeltState
 from beltcount.calib import BeltCalibration
 from beltcount.ledger import LedgerEntry
@@ -110,6 +111,7 @@ class HudRenderer:
         fps_est: float,
         stage_ms: dict[str, float],
         flags: Sequence[str],
+        analytics: AnalyticsSnapshot | None = None,
     ) -> np.ndarray:
         """Render HUD overlay onto a copy of frame and return annotated BGR image."""
         canvas = frame.copy()
@@ -136,8 +138,9 @@ class HudRenderer:
             cv2.putText(canvas, tag, (x1, max(18, y1 - 6)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, col, 2, cv2.LINE_AA)
 
         # Top-left HUD box
-        box_h = 124 if flags else 98
-        self._darken_roi(canvas, 12, 12, min(430, canvas.shape[1] - 4), min(12 + box_h, canvas.shape[0] - 4), alpha=0.76)
+        extra_rows = (1 if analytics is not None else 0) + (1 if flags else 0)
+        box_h = 98 + 24 * extra_rows
+        self._darken_roi(canvas, 12, 12, min(440, canvas.shape[1] - 4), min(12 + box_h, canvas.shape[0] - 4), alpha=0.76)
 
         conf_col = (70, 220, 90) if count_conf == "high" else ((0, 195, 255) if count_conf == "med" else (60, 60, 240))
         exp_str = f" / {self.expected} ({count - self.expected:+d})" if self.expected is not None else ""
@@ -148,8 +151,15 @@ class HudRenderer:
 
         ms_str = f"FPS:{fps_est:4.1f} | mot:{stage_ms.get('motion', 0):.1f} det:{stage_ms.get('detect', 0):.1f} tot:{stage_ms.get('total', 0):.1f}ms"
         cv2.putText(canvas, ms_str, (22, 92), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (215, 220, 230), 1)
+        y_cur = 116
+        if analytics is not None:
+            an_str = f"RATE: {analytics.throughput_30s_opm:.1f}/min | UTIL: {analytics.utilisation_pct:.0f}%"
+            if analytics.order_alert != "NONE":
+                an_str += f" | {analytics.order_alert}"
+            cv2.putText(canvas, an_str, (22, y_cur), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (180, 230, 200), 1)
+            y_cur += 24
         if flags:
-            cv2.putText(canvas, "FLAGS: " + " ".join(sorted(set(flags))), (22, 118), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (0, 180, 255), 2)
+            cv2.putText(canvas, "FLAGS: " + " ".join(sorted(set(flags))), (22, y_cur), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (0, 180, 255), 2)
 
         self._draw_sparklines(canvas, t)
         return canvas

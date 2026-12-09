@@ -15,6 +15,7 @@ from typing import Any
 import cv2
 import numpy as np
 
+from beltcount.analytics import BeltAnalytics
 from beltcount.belt_motion import BeltMotionEstimator
 from beltcount.belt_state import BeltStateMachine
 from beltcount.calib import BeltCalibration
@@ -112,6 +113,7 @@ def _build_summary(
     stops: list[tuple[float, float]],
     ms_hist: dict[str, list[float]],
     flags_counts: dict[str, int],
+    analytics: dict[str, Any],
     cfg: AppConfig,
 ) -> dict[str, Any]:
     tot_stats = _stats_ms(ms_hist["total"])
@@ -128,6 +130,7 @@ def _build_summary(
         "shortfall": (final_count - expected) if expected is not None else None,
         "v_belt_mean_running": round(float(np.mean(running_vs)), 4) if running_vs else 0.0,
         "stops": [{"t_start": round(a, 3), "t_end": round(b, 3), "duration_s": round(b - a, 3)} for a, b in stops],
+        "analytics": analytics,
         "stage_ms": {k: _stats_ms(v) for k, v in ms_hist.items()},
         "end_to_end_fps": round(1000.0 / max(tot_stats["median"], 1e-3), 2),
         "flags_counts": flags_counts,
@@ -159,6 +162,7 @@ def run_pipeline(
     ledger = BeltLedger(cal, cfg.ledger, det_stride=cfg.detector.det_stride)
     flux = FluxCounter(cal, cfg.flux) if cfg.flux.enable_flux else None
     reconciler = CountReconciler(cfg.ledger.split_ratio) if cfg.flux.enable_flux else None
+    analytics = BeltAnalytics(expected=expected)
     hud = HudRenderer(cal, expected=expected)
 
     detector = None
@@ -218,6 +222,7 @@ def run_pipeline(
                 lo = ledger.step(t, mo.S, mo.v_belt, so.state, so.v_nom, dets=dets, did_detect=did_detect)
                 ledger_count = lo.count
                 raw_events.extend(lo.events)
+                prev_final = final_count
                 if flux is not None and reconciler is not None:
                     fo = flux.step(t, mo.S, mo.dS, so.state, raw_dets, lo.L_nominal_m, did_detect=did_detect)
                     reconciler.record_ledger_events(lo.events)
@@ -231,9 +236,12 @@ def run_pipeline(
                     final_count = lo.count
                 ms_ledger = (time.perf_counter() - t2) * 1000.0
 
+                an_snap = analytics.step(t, mo.S, so.state, final_count, new_count_events=max(0, final_count - prev_final))
                 frame_flags = list(mo.flags)
                 if any(tr.split for tr in lo.active_tracks):
                     frame_flags.append("SPLIT")
+                if an_snap.order_alert == "OVERAGE":
+                    frame_flags.append("OVERAGE")
                 for fl in frame_flags:
                     flags_counts[fl] = flags_counts.get(fl, 0) + 1
                 prev_flags = _emit_events(ev_writer, raw_events, f_idx, t, mo.v_belt, final_count, frame_flags, prev_flags)
@@ -246,7 +254,10 @@ def run_pipeline(
                 t3 = time.perf_counter()
                 stage_cur = {"motion": ms_motion, "detect": ms_detect, "ledger": ms_ledger, "total": (time.perf_counter() - t_frame0) * 1000.0}
                 fps_est = 1000.0 / max(stage_cur["total"], 1e-3)
-                annotated = hud.render(frame, t, final_count, count_conf, mo.v_belt, so.state, so.v_nom, lo.active_tracks, fps_est, stage_cur, frame_flags)
+                annotated = hud.render(
+                    frame, t, final_count, count_conf, mo.v_belt, so.state, so.v_nom,
+                    lo.active_tracks, fps_est, stage_cur, frame_flags, analytics=an_snap,
+                )
                 ms_hud = (time.perf_counter() - t3) * 1000.0
                 ms_total = (time.perf_counter() - t_frame0) * 1000.0
 
@@ -279,6 +290,14 @@ def run_pipeline(
                     count_conf = rr.count_conf
                     if rr.event is not None:
                         _emit_events(ev_writer, [rr.event], n_frames, last_t, 0.0, final_count, [], prev_flags)
+            an_summary = analytics.summarize(final_count, state_machine.stops)
+            if an_summary["order_alert"] in ("SHORTFALL", "OVERAGE"):
+                ev_writer.emit(
+                    BeltEvent(
+                        t=last_t, type="FLAG", count=final_count, v_belt=0.0, conf=count_conf, frame=n_frames,
+                        extra={"flag": an_summary["order_alert"], "expected": expected, "delta": an_summary["delta"]},
+                    )
+                )
             if writer_mp4 is not None:
                 writer_mp4.close()
             if not cfg.output.headless:
@@ -287,7 +306,7 @@ def run_pipeline(
 
     summary = _build_summary(
         video, run_dir, n_frames, last_t, final_count, ledger_count, flux_count, count_conf,
-        expected, running_vs, state_machine.stops, ms_hist, flags_counts, cfg,
+        expected, running_vs, state_machine.stops, ms_hist, flags_counts, an_summary, cfg,
     )
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     return summary

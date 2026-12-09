@@ -49,6 +49,9 @@ def test_end_to_end_pipeline_and_outputs(tmp_path: Path) -> None:
     assert summary["final_count"] == gt["true_count"]
     assert summary["shortfall"] == 0
     assert summary["end_to_end_fps"] > 0
+    assert summary["analytics"]["order_alert"] == "ON_TARGET"
+    assert 0.0 < summary["analytics"]["utilisation_pct"] <= 100.0
+    assert summary["analytics"]["throughput_avg_opm"] > 0.0
 
     with (run_dir / "per_frame.csv").open(encoding="utf-8") as fp:
         rows = list(csv.DictReader(fp))

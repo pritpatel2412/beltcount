@@ -1,6 +1,6 @@
 # Project Status (`STATUS.md`)
 
-Updated: 2026-12-09 18:28 IST
+Updated: 2026-12-09 18:35 IST
 
 ## Phase Tracker
 | Phase | Tag | Commit | State |
@@ -13,8 +13,9 @@ Updated: 2026-12-09 18:28 IST
 | Phase 4 — Ledger & Speed | `phase-4` | `2c8bd6e` | DONE |
 | Phase 5 — Pipeline & HUD | `phase-5` | `a46527b` | DONE |
 | Phase 6 — Touching, Flux & Reconcile | `phase-6` | `c61a12a` | DONE |
-| Phase 7 — Eval Suite | `phase-7` | (Phase 7 commit) | DONE |
-| Phase 8 — Analytics & Expected | `phase-8` | — | PENDING |
+| Phase 7 — Eval Suite | `phase-7` | `6125f84` | DONE |
+| Phase 8 — Analytics & Expected | `phase-8` | (Phase 8 commit) | DONE |
+| Phase 9 — Edge Optimization | `phase-9` | — | PENDING |
 | Phase 6 — Touching, Flux & Reconcile | `phase-6` | — | PENDING |
 | Phase 7 — Eval Suite | `phase-7` | — | PENDING |
 | Phase 8 — Analytics & Expected | `phase-8` | — | PENDING |
@@ -24,17 +25,14 @@ Updated: 2026-12-09 18:28 IST
 ## Git / Remote Log
 - `PUSH_BLOCKED`: No GitHub remote `origin` URL provided yet and `gh auth status` reports not logged in. Committing locally on `main` and retrying push once `origin` and credentials exist (`DECISIONS #2`).
 
-## Latest Update — 2026-12-09 (Phase 7)
-- **Done**: Completed full 120 s benchmark suite (`python -m eval.run_eval --all --workers 4`) across 8 scenarios × `{25,10,5}` FPS + `15` FPS curve + ablations B1–B3 + stride Pareto `{1,2,3,5}` + stage timing (`results/metrics.md`, `results/metrics.csv`, `results/timing.md`, `results/fps_robustness.png`, `results/pareto.png`).
-- **Measured** (`798.3 s` = 13.3 min on `i5-1335U`, `< 20 min`):
-  - **25 FPS (8/8 scenarios)**: Ours B `0.0%` count error on all 8 (`0` errors on 676 GT objects), Belt MAPE `0.45%–1.30%`, Obj MAPE `1.21%–2.66%`; Baseline A had `31.6%` error on `touching`.
-  - **10 FPS**: Ours B `0.0%` error on 7/8 scenarios, `3.9%` (`3/77`) on `detector_dropout` (vs A `2.6%`, kept & explained).
-  - **5 FPS**: Ours B mean `6.2%` error (`0%` `ramp`, `1.0%` `uneven`, `1.3%` `reverse`/`light`, `2.8%` `stop_start`, `32.5%` `detector_dropout` 1.6s blackout > 0.85s ghost) vs Baseline A `91.1%` mean error.
-  - **CPU stage median (`720p`)**: `motion 14.00 ms`, `hsv_cc 4.52 ms`, `ledger 0.02 ms`, `hud 1.27 ms`, `yolo26n_640 45.63 ms` (`~16.4 FPS` stride 1), `yolo26n_480 26.85 ms` (`~23.7 FPS`).
-- **Not done**: Phases 8–10; real clips (`samples/real/` not yet supplied); remote push (`PUSH_BLOCKED`).
-- **Next**: Phase 8 — wire `beltcount/analytics.py` into `pipeline.py` & `hud.py` for throughput, utilisation, stops, spacing, and `--expected N` alerts.
+## Latest Update — 2026-12-09 (Phase 8)
+- **Done**: Implemented `beltcount/analytics.py` (`BeltAnalytics` for 30 s / 5 min throughput, belt utilisation %, downtime stats, mean physical spacing, and `--expected N` `SHORTFALL`/`OVERAGE`/`ON_TARGET` alerts), wired into `pipeline.py` (`summary.json` + `events.jsonl`) and `hud.py`, plus unit tests in `tests/test_analytics.py`.
+- **Measured**: Full `pytest -q` suite verified green (`28 passed`) including analytics and pipeline integration checks.
+- **Not done**: Phase 9 (INT8/OpenVINO edge bench), Phase 10 (README + polish); real clips (`samples/real/` not yet supplied); remote push (`PUSH_BLOCKED`).
+- **Next**: Phase 9 — INT8 / OpenVINO edge optimization benchmark (`results/edge_bench.md`), then Phase 10 polish.
 
 ### History
+- **2026-12-09 (Phase 7)**: Full 120 s eval suite (`6125f84`, tag `phase-7`, `798.3 s` runtime; `0.0%` B count error 8/8 @ 25 FPS, `6.2%` vs `91.1%` A @ 5 FPS).
 - **2026-12-09 (Phase 6)**: Touching splitter, flux counter, reconciler (`c61a12a`, tag `phase-6`, `25 passed`, `touching` 0 error).
 - **2026-12-09 (Phase 5)**: Threaded capture, HUD + sparklines, full pipeline (`a46527b`, tag `phase-5`, `22 passed`, 120 s `stop_start` `72/72` @ `24.53 FPS`).
 - **2026-12-09 (Phase 4)**: Belt-frame ledger + windowed OLS speed + slip (`bb8b695`, `2c8bd6e`, tag `phase-4`, `21 passed`, `stop_start` 120 s `72/72`, `3.73%` obj speed MAPE).
