@@ -70,8 +70,9 @@ def plot_compute_pareto(
     ys = [float(r["mean_err_pct"]) for r in pareto_rows]
     strides = [int(r["stride"]) for r in pareto_rows]
     ax.plot(xs, ys, marker="s", linestyle="-", color="#1b9e77", linewidth=2.2, markersize=7, label="HSV+CC + Belt-Frame Ledger")
-    for xv, yv, st in zip(xs, ys, strides):
-        ax.annotate(f"stride={st}", (xv, yv), textcoords="offset points", xytext=(6, 6), fontsize=8.5, color="#11664d")
+    for idx_pt, (xv, yv, st) in enumerate(zip(xs, ys, strides)):
+        y_off = 6 + (14 * (idx_pt % 3) if yv < 0.1 else 0)
+        ax.annotate(f"stride={st}", (xv, yv), textcoords="offset points", xytext=(6, y_off), fontsize=8.5, color="#11664d")
 
     ax.axvline(66.7, color="#666666", linestyle="--", linewidth=1.2)
     y_top = max(max(ys) * 1.25, 2.0)

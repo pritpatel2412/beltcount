@@ -1,0 +1,5 @@
+stride,det_backend_used_for_detections,mean_err_pct,ms_hsv
+1,hsv_cc (sim),0.0,18.51
+2,hsv_cc (sim),0.0,16.29
+3,hsv_cc (sim),0.0,15.55
+5,hsv_cc (sim),1.315,14.96

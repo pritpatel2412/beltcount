@@ -16,21 +16,22 @@ Updated: 2026-12-09 18:55 IST
 | Phase 7 — Eval Suite | `phase-7` | `6125f84` | DONE |
 | Phase 8 — Analytics & Expected | `phase-8` | `101be76` | DONE |
 | Phase 9 — Edge Optimization | `phase-9` | `4187b57` | DONE |
-| Phase 10 — Polish & Submission | `phase-10` | (Phase 10 commit) | DONE |
-| Phase 6 — Touching, Flux & Reconcile | `phase-6` | — | PENDING |
-| Phase 7 — Eval Suite | `phase-7` | — | PENDING |
-| Phase 8 — Analytics & Expected | `phase-8` | — | PENDING |
-| Phase 9 — Edge Optimization | `phase-9` | — | PENDING |
-| Phase 10 — Polish & Submission | `phase-10` | — | PENDING |
+| Phase 10 — Polish & Submission | `phase-10` | `51dfabb` | DONE |
+| Phase 7b — Eval Hardening & 5 FPS | `phase-7b` | (Phase 7b commit) | DONE |
 
 ## Git / Remote Log
-- `PUSH_BLOCKED`: No GitHub remote `origin` URL provided yet and `gh auth status` reports not logged in. Committing locally on `main` and retrying push once `origin` and credentials exist (`DECISIONS #2`).
+- Connected & pushing to `https://github.com/pritpatel2412/beltcount.git` (`main` + tags).
 
-## Latest Update — 2026-12-09 (Phase 10)
-- **Done**: Completed root technical `README.md`, `docs/architecture.md` (Mermaid diagram), `scripts/make_cctv_clip.sh`, `LICENSE` (MIT), `samples/out/` showcase (`hud_preview.png`, `summary.json`, `events.jsonl`), and clean `git archive` zip size verification (`< 100 MB`).
-- **Measured**: Showcase 120 s `stop_start_25fps.mp4` full pipeline: `72/72` count (`high`), `shortfall=0`, `83.83%` belt utilisation, `36.01 opm`, `10` stops (`19.4 s` downtime), `32.27 FPS` end-to-end; full `pytest -q`: `28 passed`.
-- **Not done**: Real-clip run (`results/real_clip.md` awaiting `samples/real/clip1_tune.mp4`, `clip2_test.mp4` + GT CSVs from human); remote push (`PUSH_BLOCKED` awaiting GitHub repo URL/auth).
-- **Next**: Receive `samples/real/` clips + GT CSVs + GitHub repo URL from human; push `main --tags`; calibrate on `clip1_tune.mp4` and generate final demo output on `clip2_test.mp4`.
+## Latest Update — 2026-12-09 (Phase 7b — Eval Hardening & 5 FPS)
+- **Done**: Completed Part A (`A1`–`A6`): fair `A-default` vs `A-tuned` (`configs/baseline_tuned.yaml`), `det_backend_used_for_detections` provenance audit, `tools/diagnose_counts.py` + 5 FPS F1-guided LK / reconciler window / ghost horizon / interior `L_nom` / `phantom` scenario fixes, HUD overhaul (`COUNT N` + grey `expected M`, `>=18px` offset labels, `SIM`/`REAL` badge, `STOPPED` red border + timer, transient flag chips, `results/hud_*.png`), polished plots + `results/summary_table.png`, full 120s re-eval (`results/metrics.md`), and Part-C-compliant `README.md`.
+- **Measured**: Across 9 sim scenarios (`hsv_cc (sim)` detections, 120s):
+  - Mean count err @ 25 FPS: `B = 0.00%`, `A-tuned = 3.65%`, `A-default = 3.51%`.
+  - Mean count err @ 10 FPS: `B = 0.00%`, `A-tuned = 3.80%`, `A-default = 3.80%`.
+  - Mean count err @ 5 FPS: `B = 0.14%` (only `1` miss on `detector_dropout@5`), `A-tuned = 17.68%`, `A-default = 91.97%`.
+  - Belt speed MAPE (>=10 FPS): `B = 0.52%`, `A-tuned = 5.19%`.
+  - Stage median CPU ms (720p): `motion = 14.05`, `detect_hsv_cc = 4.44`, `detect_yolo26n_480 = 26.77`, `detect_yolo26n_640 = 49.91` (`results/timing.md`).
+- **Not done**: Real-clip Part B (`samples/real/clip1_tune.mp4`, `clip2_test.mp4`, GT CSVs not yet provided — `WAITING_FOR_CLIPS`; dry-run calibration & eval tooling prepared next). Remaining honest sim gap: `B` misses `1/77` (`1.3%`) on `detector_dropout@5` and still incurs `IDSw = 8/14/7` under `detector_dropout` (`25/10/5 FPS`).
+- **Next**: Prepare Part B dry-run tooling (`--calib-check` + `tools/eval_real.py`), then await real clips from human.
 
 ### History
 - **2026-12-09 (Phase 9)**: Static QDQ INT8 quantization & benchmark (`4187b57`, tag `phase-9`, `28 passed`; `3.02 MB / 2.95 MB`, `0` held-out det delta).

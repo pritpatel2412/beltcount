@@ -59,21 +59,31 @@ flowchart LR
 
 ## Results (Measured on `13th Gen Intel Core i5-1335U`, 120 s Synthetic Stress Suite)
 
-Reproduced via `python -m eval.run_eval --all --workers 4` (`798.3 s` wall time; commit `4c886e7`; full tables in [`results/metrics.md`](results/metrics.md)). Baseline **A** uses Ultralytics `BYTETracker` + pixel-space line crossing on identical per-frame `hsv_cc` detections.
+Reproduced via `python -m eval.run_eval --all --workers 4` (`1368.1 s` wall time; full tables in [`results/metrics.md`](results/metrics.md)). **Provenance note**: all synthetic accuracy rows below use `hsv_cc (sim)` detections (`det_backend_used_for_detections = hsv_cc (sim)`) so `A-default`, `A-tuned` ([`configs/baseline_tuned.yaml`](configs/baseline_tuned.yaml)), and `B` receive identical detections and the same `calib.pixel_to_belt()` homography. Synthetic benchmarks validate deterministic tracking, odometry, flux, and reconciliation logic only; genuine `yolo26n` accuracy metrics require real footage (`samples/real/`).
 
-| Scenario | FPS | GT | A Err (%) | A Belt MAPE | B Err (%) | B Belt MAPE | B Obj MAPE |
+| Scenario | FPS | GT | A-default Err (%) | A-tuned Err (%) | B Err (%) | B Belt MAPE | B Obj MAPE |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `regular` | 25 / 10 / 5 | 77 | 0.0% / 0.0% / 100.0% | 4.05% / 2.68% / 95.54% | **0.0% / 0.0% / 2.6%** | **0.68% / 0.17% / 0.17%** | 1.37% / 1.23% / 1.25% |
-| `uneven` | 25 / 10 / 5 | 101 | 0.0% / 0.0% / 100.0% | 4.42% / 2.98% / 95.69% | **0.0% / 0.0% / 1.0%** | **0.58% / 0.22% / 0.61%** | 1.64% / 1.44% / 1.51% |
-| `touching` | 25 / 10 / 5 | 95 | 31.6% / 31.6% / 76.8% | 8.30% / 6.41% / 44.83% | **0.0% / 0.0% / 8.4%** | **0.45% / 0.16% / 7.13%** | 1.21% / 1.22% / 4.80% |
-| `ramp` | 25 / 10 / 5 | 63 | 0.0% / 0.0% / 61.9% | 7.99% / 3.91% / 40.91% | **0.0% / 0.0% / 0.0%** | **1.30% / 0.80% / 1.28%** | 1.56% / 1.57% / 1.39% |
-| `stop_start` | 25 / 10 / 5 | 72 | 0.0% / 0.0% / 90.3% | 5.82% / 3.33% / 84.67% | **0.0% / 0.0% / 2.8%** | **0.71% / 0.39% / 2.60%** | 2.35% / 3.85% / 5.29% |
-| `reverse` | 25 / 10 / 5 | 79 | 0.0% / 0.0% / 100.0% | 4.09% / 2.66% / 93.06% | **0.0% / 0.0% / 1.3%** | **0.77% / 0.27% / 0.90%** | 2.66% / 2.29% / 1.99% |
-| `light` | 25 / 10 / 5 | 77 | 0.0% / 0.0% / 100.0% | 3.93% / 2.50% / 96.38% | **0.0% / 0.0% / 1.3%** | **0.56% / 0.27% / 0.14%** | 1.21% / 1.02% / 1.13% |
-| `detector_dropout` | 25 / 10 / 5 | 77 | 0.0% / **2.6%** / 100.0% | 10.87% / 11.73% / 96.08% | **0.0% / 3.9% / 32.5%** | **0.84% / 0.29% / 0.25%** | 1.67% / 1.91% / 1.65% |
+| `regular` | 25 / 10 / 5 | 77 | 0.0% / 0.0% / 100.0% | 0.0% / 0.0% / 1.3% | **0.0% / 0.0% / 0.0%** | **0.68% / 0.17% / 0.14%** | 1.37% / 1.23% / 1.24% |
+| `uneven` | 25 / 10 / 5 | 101 | 0.0% / 0.0% / 100.0% | 0.0% / 0.0% / 5.0% | **0.0% / 0.0% / 0.0%** | **0.58% / 0.22% / 0.18%** | 1.64% / 1.44% / 1.51% |
+| `touching` | 25 / 10 / 5 | 95 | 31.6% / 31.6% / 76.8% | 31.6% / 31.6% / 35.8% | **0.0% / 0.0% / 0.0%** | **0.45% / 0.17% / 0.08%** | 1.21% / 1.22% / 1.23% |
+| `ramp` | 25 / 10 / 5 | 63 | 0.0% / 0.0% / 61.9% | 0.0% / 0.0% / 0.0% | **0.0% / 0.0% / 0.0%** | **1.30% / 0.80% / 1.28%** | 1.56% / 1.57% / 1.39% |
+| `stop_start` | 25 / 10 / 5 | 72 | 0.0% / 0.0% / 90.3% | 0.0% / 0.0% / 5.6% | **0.0% / 0.0% / 0.0%** | **0.71% / 0.39% / 1.79%** | 2.35% / 3.85% / 5.29% |
+| `reverse` | 25 / 10 / 5 | 79 | 0.0% / 0.0% / 100.0% | 0.0% / 0.0% / 7.6% | **0.0% / 0.0% / 0.0%** | **0.77% / 0.27% / 0.74%** | 2.66% / 2.29% / 1.91% |
+| `light` | 25 / 10 / 5 | 77 | 0.0% / 0.0% / 100.0% | 0.0% / 0.0% / 20.8% | **0.0% / 0.0% / 0.0%** | **0.56% / 0.27% / 0.13%** | 1.21% / 1.02% / 1.13% |
+| `detector_dropout` | 25 / 10 / 5 | 77 | 0.0% / 2.6% / 100.0% | 1.3% / 2.6% / 79.2% | **0.0% / 0.0% / 1.3%** | **0.84% / 0.28% / 0.12%** | 1.67% / 1.89% / 2.07% |
+| `phantom` | 25 / 10 / 5 | 77 | 0.0% / 0.0% / 98.7% | 0.0% / 0.0% / 3.9% | **0.0% / 0.0% / 0.0%** | **0.57% / 0.25% / 0.17%** | 1.54% / 1.38% / 1.36% |
 
-- **Honest failure analysis**: At 10 FPS on `detector_dropout`, `B` missed `3/77` (`3.9%`) vs `A`'s `2/77` (`2.6%`) when `25%` random drops stacked onto an `8`-frame (`0.8 s`) blackout near `ghost_s = 0.85 s`. At 5 FPS (`dt = 0.2 s`), an `8`-frame blackout spans `1.60 s > 0.85 s`, causing `32.5%` undercount in `B` while ByteTrack `A` collapsed completely across all 8 scenarios (`91.1%` mean error vs `6.2%` for `B`).
-- **Ablations** ([`results/metrics.md`](results/metrics.md)): Removing flux (`B1`) degrades `touching` error from `0.0%` to `31.6%`; removing prediction counting (`B2`) degrades `detector_dropout` from `0.0%` to `26.0%` (25 FPS) and `3.9%` to `49.4%` (10 FPS); associating in pixel space (`B3`) degrades `detector_dropout` to `58.4%` error and `506` ID switches at 10 FPS.
+- **Where `B` ties or has gaps (honest notes)**:
+  - On non-touching, non-dropout scenarios at `25` and `10 FPS`, `A-default` and `A-tuned` tie `B` at `0.0%` count error (including `stop_start@25/10`).
+  - On `detector_dropout@5`, `B` misses `1/77` (`1.3%`) vs `A-tuned` `61/77` (`79.2%`) and `A-default` `77/77` (`100.0%`).
+  - `B` still incurs identity switches under heavy dropout (`IDSw = 8 / 14 / 7` on `detector_dropout` at `25/10/5 FPS`) and `2` ID switches on `reverse` and `phantom@5`.
+- **Ablations** ([`results/metrics.md`](results/metrics.md)):
+  - Flux counter needed for touching objects: `B1 no_flux` degrades `touching` error from `0.0%` to `31.6%` (`25/10 FPS`).
+  - Prediction-driven counting needed under dropout: `B2 no_pred_count` degrades `detector_dropout` from `0.0%` to `26.0%` (`25 FPS`) and `49.4%` (`10 FPS`).
+  - Belt-frame association cuts ID churn under dropout: `B3 pixel_assoc` increases `detector_dropout` ID switches from `8` → `122` (`25 FPS`) and `14` → `506` (`10 FPS`) with `25` and `45` count errors.
+  - Belt speed accuracy in sim: `0.52%` mean MAPE at `>= 10 FPS` (`<= 1.30%` worst-case across all 9 scenarios).
+
+![Headline Summary](results/summary_table.png)
 
 | FPS Robustness | Compute Pareto (`det_stride ∈ {1,2,3,5}`) |
 |---|---|
@@ -85,12 +95,12 @@ Measured on `13th Gen Intel(R) Core(TM) i5-1335U` (CPU-only, `720p`, [`results/t
 
 | Stage / Variant | Median (ms) | p95 (ms) | Notes |
 |---|---:|---:|---|
-| `motion` (Sobel LK+MAD) | 14.00 | 19.71 | Lazy F1 fallback |
+| `motion` (Sobel LK+MAD + F1 guide) | 14.05 | 22.07 | F1-guided initial flow at low FPS |
 | `state` + `ledger` | 0.02 | 0.03 | Deterministic pure Python/NumPy |
-| `hud` | 1.27 | 2.16 | Slice-blended overlays + 30s sparklines |
-| `detect_hsv_cc` | 4.52 | 5.25 | Total `32.27 FPS` end-to-end incl. video encode ([`samples/out/summary.json`](samples/out/summary.json)) |
-| `detect_yolo26n_640` (FP32, 9.98 MB) | 45.63 | 48.26 | `~16.4 FPS` stride 1; `~34.2 FPS` amortized at `stride=3` (`0.0%` sim error) |
-| `detect_yolo26n_480` (FP32, 9.91 MB) | 26.85 | 28.61 | `~23.7 FPS` stride 1 (`1.66x` faster than 640) |
+| `hud` | 1.58 | 3.24 | Slice-blended overlays + 30s sparklines |
+| `detect_hsv_cc` | 4.44 | 6.73 | `18.5 ms` non-HUD / `~20.1 ms` full loop |
+| `detect_yolo26n_640` (FP32, 9.98 MB) | 49.91 | 59.95 | Latency measured on `yolo26n.onnx` (640) |
+| `detect_yolo26n_480` (FP32, 9.91 MB) | 26.77 | 30.68 | `40.8 ms` core stages @480 (`1.86x` faster det vs 640) |
 | `yolo26n` INT8 QDQ (`640` / `480`) | 48.65 / 27.81 | 65.55 / 32.13 | `3.02 MB / 2.95 MB` (`3.3x` smaller); `0` held-out count delta (`bus.jpg`, `zidane.jpg`) |
 
 ## Limitations & Extensions
