@@ -74,6 +74,54 @@ def calibrate_from_sim_gt(
     return out
 
 
+def render_calib_check(
+    source: str | Path,
+    calib_yaml: str | Path,
+    out_png: str | Path,
+    frame_idx: int = 0,
+    grid_step_m: float = 0.10,
+) -> Path:
+    """Render a reprojected metric grid, ROI, and count line onto frame for B2 visual verification."""
+    cfg = load_config(calib_yaml)
+    cal = BeltCalibration.from_config(cfg.calib)
+    cap = cv2.VideoCapture(str(source))
+    if not cap.isOpened():
+        raise FileNotFoundError(f"Could not open video/image: {source}")
+    if frame_idx > 0:
+        cap.set(cv2.CAP_PROP_POS_FRAMES, frame_idx)
+    ok, frame = cap.read()
+    cap.release()
+    if not ok:
+        raise RuntimeError(f"Failed to read frame {frame_idx} from {source}")
+
+    canvas = frame.copy()
+    xmin, xmax, ymin, ymax = cal.roi_belt_bounds()
+    xs = np.arange(np.floor(xmin / grid_step_m) * grid_step_m, xmax + 1e-6, grid_step_m)
+    ys = np.arange(np.floor(ymin / grid_step_m) * grid_step_m, ymax + 1e-6, grid_step_m)
+    for xv in xs:
+        pts = cal.belt_to_pixel(np.array([[xv, ymin], [xv, ymax]], dtype=np.float64))
+        p0, p1 = np.rint(pts).astype(np.int32)
+        cv2.line(canvas, tuple(p0), tuple(p1), (180, 180, 90), 1, cv2.LINE_AA)
+        if abs((xv / 0.20) - round(xv / 0.20)) < 0.05:
+            cv2.putText(canvas, f"{xv:.1f}m", (p1[0] - 14, min(canvas.shape[0] - 8, p1[1] + 16)), cv2.FONT_HERSHEY_SIMPLEX, 0.42, (210, 235, 160), 1)
+    for yv in ys:
+        pts = cal.belt_to_pixel(np.array([[xmin, yv], [xmax, yv]], dtype=np.float64))
+        p0, p1 = np.rint(pts).astype(np.int32)
+        cv2.line(canvas, tuple(p0), tuple(p1), (180, 180, 90), 1, cv2.LINE_AA)
+
+    if len(cal.roi_poly_px) >= 3:
+        cv2.polylines(canvas, [np.rint(cal.roi_poly_px).astype(np.int32)], True, (220, 200, 40), 2, cv2.LINE_AA)
+    if len(cal.count_line_px) == 2:
+        lp0, lp1 = np.rint(cal.count_line_px).astype(np.int32)
+        cv2.line(canvas, tuple(lp0), tuple(lp1), (0, 235, 255), 3, cv2.LINE_AA)
+        cv2.putText(canvas, f"X_c={cal.count_line_X:.2f}m", (lp0[0] + 6, max(20, lp0[1] - 8)), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 235, 255), 2)
+
+    out = Path(out_png)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    cv2.imwrite(str(out), canvas)
+    return out
+
+
 def calibrate_interactive(
     source: str,
     base_config: str | Path | None,
@@ -121,6 +169,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--out", required=True, help="Output calibrated YAML path")
     parser.add_argument("--target-size", nargs=2, type=float, default=[0.297, 0.210], metavar=("W", "H"))
     parser.add_argument("--frame-idx", type=int, default=0, help="Frame index to grab for UI calibration")
+    parser.add_argument("--calib-check", default=None, help="Optional output PNG path for B2 reprojected grid overlay")
     args = parser.parse_args(argv)
 
     if args.auto_sim:
@@ -130,6 +179,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     else:
         raise SystemExit("Provide either --video or --auto-sim")
     print(f"Saved calibrated config to {out}")
+    if args.calib_check and args.video:
+        chk = render_calib_check(args.video, out, args.calib_check, frame_idx=args.frame_idx)
+        print(f"Saved calibration check overlay to {chk}")
     return 0
 
 
