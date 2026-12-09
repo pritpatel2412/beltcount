@@ -90,3 +90,79 @@ def plot_compute_pareto(
     fig.savefig(out, dpi=150)
     plt.close(fig)
     return out
+
+
+def plot_summary_table(
+    main_rows: Sequence[dict[str, Any]],
+    timing: dict[str, dict[str, float]],
+    out_path: str | Path,
+) -> Path:
+    """Render a crisp 5-headline summary table PNG pulled strictly from main_rows & timing."""
+    n_sc = len({r["scenario"] for r in main_rows})
+
+    def _mean(fps: int, key: str) -> str:
+        vals = [float(r[key]) for r in main_rows if int(r["fps"]) == fps and r.get(key) is not None]
+        return "N/A" if not vals else f"{np.mean(vals):.2f}%"
+
+    bmape_b = [float(r["bmape_b"]) for r in main_rows if int(r["fps"]) >= 10 and r.get("bmape_b") is not None]
+    bmape_at = [float(r["bmape_a_tuned"]) for r in main_rows if int(r["fps"]) >= 10 and r.get("bmape_a_tuned") is not None]
+
+    base_ms = (
+        float(timing.get("motion", {}).get("median", 0.0))
+        + float(timing.get("state", {}).get("median", 0.0))
+        + float(timing.get("ledger", {}).get("median", 0.0))
+    )
+    hsv_ms = base_ms + float(timing.get("detect_hsv_cc", {}).get("median", 0.0))
+    y480_ms = base_ms + float(timing.get("detect_yolo26n_480", {}).get("median", 0.0))
+
+    table_rows = [
+        ["Mean Count Err @ 25 FPS", _mean(25, "err_pct_b"), _mean(25, "err_pct_a_tuned"), _mean(25, "err_pct_a_def")],
+        ["Mean Count Err @ 10 FPS", _mean(10, "err_pct_b"), _mean(10, "err_pct_a_tuned"), _mean(10, "err_pct_a_def")],
+        ["Mean Count Err @ 5 FPS", _mean(5, "err_pct_b"), _mean(5, "err_pct_a_tuned"), _mean(5, "err_pct_a_def")],
+        [
+            "Belt Speed MAPE (>=10 FPS)",
+            f"{np.mean(bmape_b):.2f}%" if bmape_b else "N/A",
+            f"{np.mean(bmape_at):.2f}%" if bmape_at else "N/A",
+            "—",
+        ],
+        [
+            "CPU Stage Latency (720p)",
+            f"{hsv_ms:.1f} ms (HSV) / {y480_ms:.1f} ms (Y480)",
+            "—",
+            "—",
+        ],
+    ]
+    col_labels = ["Headline Metric", "Ours B (Ledger + Flux)", "Baseline A-tuned", "Baseline A-default"]
+
+    fig, ax = plt.subplots(figsize=(9.2, 3.2), dpi=150)
+    ax.axis("off")
+    ax.set_title(
+        f"beltcount Headline Summary ({n_sc} Sim Scenarios; Detections: HSV+CC; Timing: CPU 720p)",
+        fontsize=10.5, fontweight="bold", pad=10,
+    )
+    tbl = ax.table(
+        cellText=table_rows,
+        colLabels=col_labels,
+        cellLoc="center",
+        loc="center",
+        colWidths=[0.30, 0.30, 0.20, 0.20],
+    )
+    tbl.auto_set_font_size(False)
+    tbl.set_fontsize(8.5)
+    tbl.scale(1.0, 1.55)
+    for (r_idx, c_idx), cell in tbl.get_celld().items():
+        cell.set_edgecolor("#cfd8dc")
+        if r_idx == 0:
+            cell.set_facecolor("#263238")
+            cell.set_text_props(color="white", weight="bold")
+        else:
+            cell.set_facecolor("#f7faf9" if r_idx % 2 == 1 else "#ffffff")
+            if c_idx == 1:
+                cell.set_text_props(weight="bold", color="#0f5132")
+    fig.tight_layout()
+
+    out = Path(out_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out, dpi=150)
+    plt.close(fig)
+    return out

@@ -76,3 +76,28 @@ def test_bytetrack_baseline_counts_steady_objects() -> None:
     assert cnt == 1
     assert vb == pytest.approx(v, rel=0.15)
     assert len(tracks) == 1
+
+
+def test_eval_plots_and_summary_table(tmp_path: Path) -> None:
+    from pathlib import Path
+    from eval.plots import plot_compute_pareto, plot_fps_robustness, plot_summary_table
+
+    rows = [
+        {
+            "scenario": "regular", "fps": f, "err_pct_a_def": 100.0 if f == 5 else 0.0,
+            "err_pct_a_tuned": 2.0 if f == 5 else 0.0, "err_pct_b": 0.0,
+            "bmape_b": 0.9, "bmape_a_tuned": 1.1,
+        }
+        for f in (25, 10, 5)
+    ]
+    timing = {
+        "motion": {"median": 14.0}, "state": {"median": 0.1}, "ledger": {"median": 0.4},
+        "detect_hsv_cc": {"median": 4.5}, "detect_yolo26n_480": {"median": 26.9},
+    }
+    pareto = [{"stride": s, "ms_hsv": 14.5 + 4.5 / s, "mean_err_pct": 0.2 * s} for s in (1, 2, 3, 5)]
+    for p in (
+        plot_fps_robustness(rows, tmp_path / "fps.png"),
+        plot_compute_pareto(pareto, tmp_path / "par.png"),
+        plot_summary_table(rows, timing, tmp_path / "tbl.png"),
+    ):
+        assert Path(p).exists() and Path(p).stat().st_size > 1000

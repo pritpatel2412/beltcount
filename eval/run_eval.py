@@ -36,7 +36,7 @@ from eval.metrics import (
     compute_stop_latencies,
     compute_timed_pr,
 )
-from eval.plots import plot_compute_pareto, plot_fps_robustness
+from eval.plots import plot_compute_pareto, plot_fps_robustness, plot_summary_table
 from sim.belt_sim import generate_scenario, load_scenarios
 
 
@@ -457,6 +457,7 @@ def run_eval(duration_s: float | None = None, quick: bool = False, workers: int 
     _write_markdown_reports(out_dir, main_rows, ablation_rows, timing, meta)
     plot_fps_robustness(curve_rows, out_dir / "fps_robustness.png")
     plot_compute_pareto(pareto_rows, out_dir / "pareto.png")
+    plot_summary_table(main_rows, timing, out_dir / "summary_table.png")
     print(f"Eval finished in {elapsed:.1f} s -> saved results/metrics.md, results/metrics.csv, results/timing.md, results/*.png")
 
 
