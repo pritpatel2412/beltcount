@@ -46,11 +46,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         logger.error("Pipeline module not implemented yet: %s", exc)
         return 2
 
-    run_pipeline(
+    summary = run_pipeline(
         video=args.video,
         cfg=cfg,
         fps_cap=args.fps_cap,
         expected=args.expected,
+    )
+    print(
+        f"Done: count={summary['final_count']} ({summary['count_conf']}) | "
+        f"fps={summary['end_to_end_fps']} | out={summary['run_dir']}"
     )
     return 0
 
