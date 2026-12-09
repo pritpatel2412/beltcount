@@ -184,6 +184,59 @@ class BeltLedger:
             entry.confirmed = True
             entry.state = "confirmed"
 
+    def _update_speed_and_slip(
+        self,
+        entry: LedgerEntry,
+        t: float,
+        dt: float,
+        v_belt: float,
+        belt_state: BeltState,
+        v_nom: float,
+        events: list[dict[str, Any]],
+    ) -> None:
+        """Estimate windowed OLS object speed v_obj and detect sustained belt slip."""
+        if len(entry.v_hist) < self.cfg.speed_min_samples:
+            return
+        hist = list(entry.v_hist)
+        cutoff = t - self.cfg.speed_window_s
+        win = [p for p in hist if p[0] >= cutoff]
+        if len(win) < self.cfg.speed_min_samples:
+            win = hist[-self.cfg.speed_min_samples :]
+        if (win[-1][0] - win[0][0]) < min(self.cfg.speed_window_s * 0.6, 0.25):
+            return
+
+        arr = np.asarray(win, dtype=np.float64)
+        ts, xs, ss = arr[:, 0], arr[:, 1], arr[:, 2]
+        tc = ts - ts.mean()
+        denom = float(np.dot(tc, tc))
+        if denom <= 1e-6:
+            return
+        v_obj = float(np.dot(tc, xs - xs.mean()) / denom)
+        v_belt_win = float(np.dot(tc, ss - ss.mean()) / denom)
+        slip = v_obj - v_belt_win
+        entry.v_obj = v_obj
+        entry.slip = slip
+
+        if belt_state == "RUNNING" and abs(slip) > self.cfg.slip_ratio * max(v_nom, 0.05):
+            entry.slip_dur_s += dt
+            if entry.slip_dur_s >= self.cfg.slip_dur_s and not entry.slip_active:
+                entry.slip_active = True
+                events.append(
+                    {
+                        "t": t,
+                        "type": "SLIP",
+                        "id": entry.id,
+                        "count": self.count,
+                        "v_obj": v_obj,
+                        "v_belt": v_belt,
+                        "conf": "high" if entry.confirmed else "med",
+                        "slip": round(slip, 4),
+                    }
+                )
+        else:
+            entry.slip_dur_s = 0.0
+            entry.slip_active = False
+
     def _process_crossings(
         self,
         entry: LedgerEntry,
@@ -313,7 +366,9 @@ class BeltLedger:
             det_info = [self._det_metrics(d, S) for d in dets]
             matches, matched_tr, matched_det = self._associate(dets, det_info, S)
             for tr_i, det_j in matches:
-                self._update_matched(self.entries[tr_i], dets[det_j], det_info[det_j], t, S)
+                entry = self.entries[tr_i]
+                self._update_matched(entry, dets[det_j], det_info[det_j], t, S)
+                self._update_speed_and_slip(entry, t, dt, v_belt, belt_state, v_nom, events)
             for idx, entry in enumerate(self.entries):
                 if idx not in matched_tr:
                     entry.miss += 1

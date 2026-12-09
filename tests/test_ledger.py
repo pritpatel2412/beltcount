@@ -84,6 +84,99 @@ def test_stop_under_line_and_reverse_then_forward() -> None:
     assert out.count == 1
 
 
+def test_windowed_object_speed_and_slip_detection() -> None:
+    cal, M = _make_calib_and_proj()
+    ledger = BeltLedger(cal)
+    dt = 0.05
+    v_belt = 0.40
+    S = 0.0
+    events_all = []
+
+    # Object slips (moves at 0.20 m/s while belt moves at 0.40 m/s -> slip = -0.20 m/s)
+    x_obj = 0.20
+    for k in range(30):
+        t = k * dt
+        out = ledger.step(t, S, v_belt, "RUNNING", v_belt, dets=[_det_at(M, x_obj)], did_detect=True)
+        events_all.extend(out.events)
+        S += v_belt * dt
+        x_obj += 0.20 * dt
+
+    assert out.active_tracks[0].v_obj == pytest.approx(0.20, abs=0.025)
+    assert out.active_tracks[0].slip == pytest.approx(-0.20, abs=0.025)
+    assert any(e["type"] == "SLIP" for e in events_all)
+
+
+def test_ramp_does_not_trigger_false_slip() -> None:
+    cal, M = _make_calib_and_proj()
+    ledger = BeltLedger(cal)
+    dt = 0.05
+    S = 0.0
+    b = 0.20
+    events_all = []
+
+    for k in range(40):
+        t = k * dt
+        v_cur = 0.40 if k < 15 else max(0.12, 0.40 - (k - 15) * 0.015)
+        out = ledger.step(t, S, v_cur, "RUNNING", 0.40, dets=[_det_at(M, b + S)], did_detect=True)
+        events_all.extend(out.events)
+        S += v_cur * dt
+
+    assert not any(e["type"] == "SLIP" for e in events_all)
+
+
+def test_phase4_sim_scenarios_zero_count_error(tmp_path: Path) -> None:
+    from beltcount.belt_motion import BeltMotionEstimator
+    from beltcount.belt_state import BeltStateMachine
+    from beltcount.detectors.hsv_cc import HsvCcDetector
+    from sim.belt_sim import generate_scenario, load_scenarios
+
+    scenarios = load_scenarios()
+    for name in ("regular", "uneven", "stop_start", "detector_dropout", "reverse", "light"):
+        sc = dict(scenarios[name])
+        if name == "stop_start":
+            sc["stop_count"] = 2
+        if name == "reverse":
+            sc["reverse_start_s"] = 8.0
+        vp, gp = generate_scenario(name, sc, tmp_path, fps=25.0, duration_override=16.0)
+        import json
+
+        gt = json.loads(gp.read_text(encoding="utf-8"))
+        cal = BeltCalibration(
+            H=np.array(gt["calib"]["H"], dtype=np.float64),
+            roi_poly_px=np.array(gt["calib"]["roi_poly_px"], dtype=np.float64),
+            count_line_px=np.array(gt["calib"]["count_line_px"], dtype=np.float64),
+            count_line_X=float(gt["calib"]["count_line_X"]),
+            L_nominal_m=float(gt["calib"]["L_nominal_m"]),
+            W_obj_m=float(gt["calib"]["W_obj_m"]),
+        )
+        motion = BeltMotionEstimator(cal)
+        sm = BeltStateMachine(v_nominal=float(gt["calib"]["v_nominal_mps"]))
+        det = HsvCcDetector(roi_mask=cal.roi_mask(720, 1280))
+        ledger = BeltLedger(cal)
+
+        cap = cv2.VideoCapture(str(vp))
+        idx = 0
+        count_events = []
+        while True:
+            ok, fr = cap.read()
+            if not ok or idx >= len(gt["frames"]):
+                break
+            t = float(gt["frames"][idx]["t"])
+            mo = motion.step(fr, t)
+            so = sm.step(t, mo.v_belt, mo.conf, mo.source, v_raw=mo.v_raw)
+            dets = det.detect(fr)
+            lo = ledger.step(t, mo.S, mo.v_belt, so.state, so.v_nom, dets=dets, did_detect=True)
+            count_events.extend([e for e in lo.events if e["type"] == "COUNT"])
+            idx += 1
+        cap.release()
+
+        assert lo.count == gt["true_count"], f"{name}: pred={lo.count} vs gt={gt['true_count']}"
+        if count_events:
+            v_errs = [abs(e["v_obj"] - gt["calib"]["v_nominal_mps"]) / gt["calib"]["v_nominal_mps"] for e in count_events if name in ("regular", "uneven")]
+            if v_errs:
+                assert np.mean(v_errs) * 100.0 <= 5.0
+
+
 def test_low_fps_5fps_stride_and_false_positive_rejection() -> None:
     cal, M = _make_calib_and_proj()
     ledger = BeltLedger(cal, det_stride=2)
