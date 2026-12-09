@@ -51,3 +51,8 @@ All assumptions, doc conflict resolutions, and trade-offs are recorded here sequ
 - **Context**: `03` runs 8 scenarios × 3 FPS × {A, B, B1, B2, B3} (24 videos, 38,400 frames × multiple passes). Running neural detection repeatedly would risk exceeding the 20 min CPU budget.
 - **Decision**: Run detection once per `(video, imgsz)` in `eval/run_eval.py` and pass identical cached `Det` sequences to A, B, and ablations B1–B3, while benchmarking raw detector latency separately in `tools/bench_stages.py` and `pareto.png`.
 - **Why**: Enforces "same detector, same videos, same GT" with zero variance and guarantees < 20 min eval runtime.
+
+## #11 — Unsmoothed `v_raw` for State-Machine Hysteresis Triggers (Phase 2)
+- **Context**: `median-of-5` + `EMA(0.4)` on `v_belt` adds ~0.30 s exponential decay lag on sudden stops; combined with `stopped_enter_s = 0.4 s`, total stop detection latency measured `0.68–0.74 s` (> `0.5 s` target).
+- **Decision**: Feed `v_raw` into `BeltStateMachine` Schmitt hysteresis triggers (`STOPPED`/`REVERSED` enter/exit) while keeping `median-5 -> EMA(0.4)` `v_belt` for velocity telemetry, `v_nom`, and steady-state MAPE.
+- **Why**: The 0.4 s Schmitt timer is already a temporal noise filter; removing double-filtering drops stop-detection latency under 0.5 s and avoids odometer lag on restart.
