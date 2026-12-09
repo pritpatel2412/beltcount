@@ -5,7 +5,7 @@ scenarios:
     v_nom: 0.36
     speed_profile: "constant"
     spacing_mode: "regular"
-    spacing_m: 0.50
+    spacing_m: 0.45
     tilt_deg: 30.0
     yaw_deg: 6.0
     noise_sigma: 3.0
@@ -25,3 +25,89 @@ scenarios:
     noise_sigma: 3.0
     crf: 28
     seed: 102
+
+  touching:
+    description: "30% of spawns are touching pairs or triples"
+    duration_s: 120.0
+    v_nom: 0.36
+    speed_profile: "constant"
+    spacing_mode: "touching"
+    touch_prob: 0.30
+    tilt_deg: 28.0
+    yaw_deg: 5.0
+    noise_sigma: 3.0
+    crf: 28
+    seed: 103
+
+  ramp:
+    description: "Belt speed ramps 100% -> 30% -> 100%"
+    duration_s: 120.0
+    v_nom: 0.36
+    speed_profile: "ramp"
+    spacing_mode: "regular"
+    spacing_m: 0.38
+    tilt_deg: 36.0
+    yaw_deg: -5.0
+    noise_sigma: 3.0
+    crf: 28
+    seed: 104
+
+  stop_start:
+    description: "10 stops (0.5-4.0 s) with objects under the count line"
+    duration_s: 120.0
+    v_nom: 0.36
+    speed_profile: "stop_start"
+    stop_count: 10
+    spacing_mode: "regular"
+    spacing_m: 0.38
+    tilt_deg: 32.0
+    yaw_deg: 8.0
+    noise_sigma: 3.0
+    crf: 28
+    seed: 105
+
+  reverse:
+    description: "2 s reverse motion mid-run then forward resume"
+    duration_s: 120.0
+    v_nom: 0.36
+    speed_profile: "reverse"
+    reverse_start_s: 57.6
+    reverse_dur_s: 2.0
+    spacing_mode: "regular"
+    spacing_m: 0.42
+    tilt_deg: 35.0
+    yaw_deg: 4.0
+    noise_sigma: 3.0
+    crf: 28
+    seed: 106
+
+  light:
+    description: "Brightness ramp +/-60 levels plus random flicker"
+    duration_s: 120.0
+    v_nom: 0.36
+    speed_profile: "constant"
+    spacing_mode: "regular"
+    spacing_m: 0.45
+    light_mode: "ramp_flicker"
+    light_amp: 60.0
+    tilt_deg: 27.0
+    yaw_deg: -8.0
+    noise_sigma: 3.0
+    crf: 28
+    seed: 107
+
+  detector_dropout:
+    description: "Random 25% detection drop plus 8-frame line blackout"
+    duration_s: 120.0
+    v_nom: 0.36
+    speed_profile: "constant"
+    spacing_mode: "regular"
+    spacing_m: 0.45
+    dropout_enable: true
+    dropout_prob: 0.25
+    blackout_frames: 8
+    tilt_deg: 38.0
+    yaw_deg: 7.0
+    noise_sigma: 3.0
+    crf: 28
+    seed: 108

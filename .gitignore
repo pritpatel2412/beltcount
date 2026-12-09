@@ -9,5 +9,6 @@ __pycache__/
 *.mp4
 samples/real/
 samples/sim/*.mp4
+samples/sim/*_gt.json
 .pytest_cache/
 results/tmp/
