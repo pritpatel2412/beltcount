@@ -1,0 +1,13 @@
+.venv/
+out/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+*.onnx
+*.pt
+*.mp4
+samples/real/
+samples/sim/*.mp4
+.pytest_cache/
+results/tmp/
