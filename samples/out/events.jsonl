@@ -1,0 +1,102 @@
+{"t": 3.2, "type": "COUNT", "count": 1, "v_belt": 0.3596, "conf": "high", "frame": 80, "id": 1, "v_obj": 0.3556}
+{"t": 4.56, "type": "COUNT", "count": 2, "v_belt": 0.3546, "conf": "high", "frame": 114, "id": 2, "v_obj": 0.3536}
+{"t": 5.88, "type": "COUNT", "count": 3, "v_belt": 0.3565, "conf": "high", "frame": 147, "id": 3, "v_obj": 0.3538}
+{"t": 7.2, "type": "COUNT", "count": 4, "v_belt": 0.3565, "conf": "high", "frame": 180, "id": 4, "v_obj": 0.3565}
+{"t": 8.56, "type": "COUNT", "count": 5, "v_belt": 0.359, "conf": "high", "frame": 214, "id": 5, "v_obj": 0.3535}
+{"t": 9.88, "type": "COUNT", "count": 6, "v_belt": 0.3596, "conf": "high", "frame": 247, "id": 6, "v_obj": 0.3549}
+{"t": 11.2, "type": "COUNT", "count": 7, "v_belt": 0.3568, "conf": "high", "frame": 280, "id": 7, "v_obj": 0.3582}
+{"t": 12.56, "type": "COUNT", "count": 8, "v_belt": 0.358, "conf": "high", "frame": 314, "id": 8, "v_obj": 0.3578}
+{"t": 13.92, "type": "STATE", "count": 8, "v_belt": 0.2095, "conf": "high", "frame": 348, "state": "SLOW", "prev_state": "RUNNING", "prev_duration_s": 13.92}
+{"t": 14.2, "type": "STATE", "count": 8, "v_belt": 0.0059, "conf": "high", "frame": 355, "state": "STOPPED", "prev_state": "SLOW", "prev_duration_s": 0.28}
+{"t": 16.72, "type": "STATE", "count": 8, "v_belt": 0.2601, "conf": "high", "frame": 418, "state": "RUNNING", "prev_state": "STOPPED", "prev_duration_s": 2.52}
+{"t": 16.72, "type": "COUNT", "count": 9, "v_belt": 0.2601, "conf": "high", "frame": 418, "id": 9, "v_obj": 0.2601}
+{"t": 17.96, "type": "COUNT", "count": 10, "v_belt": 0.3556, "conf": "high", "frame": 449, "id": 10, "v_obj": 0.3548}
+{"t": 19.28, "type": "COUNT", "count": 11, "v_belt": 0.3594, "conf": "high", "frame": 482, "id": 11, "v_obj": 0.3532}
+{"t": 20.6, "type": "COUNT", "count": 12, "v_belt": 0.3579, "conf": "high", "frame": 515, "id": 12, "v_obj": 0.3548}
+{"t": 21.92, "type": "STATE", "count": 12, "v_belt": 0.1967, "conf": "high", "frame": 548, "state": "SLOW", "prev_state": "RUNNING", "prev_duration_s": 5.2}
+{"t": 22.2, "type": "STATE", "count": 12, "v_belt": 0.0055, "conf": "high", "frame": 555, "state": "STOPPED", "prev_state": "SLOW", "prev_duration_s": 0.28}
+{"t": 22.8, "type": "STATE", "count": 12, "v_belt": 0.235, "conf": "high", "frame": 570, "state": "RUNNING", "prev_state": "STOPPED", "prev_duration_s": 0.6}
+{"t": 22.8, "type": "COUNT", "count": 13, "v_belt": 0.235, "conf": "high", "frame": 570, "id": 13, "v_obj": 0.235}
+{"t": 24.12, "type": "COUNT", "count": 14, "v_belt": 0.3566, "conf": "high", "frame": 603, "id": 14, "v_obj": 0.3534}
+{"t": 25.44, "type": "COUNT", "count": 15, "v_belt": 0.3564, "conf": "high", "frame": 636, "id": 15, "v_obj": 0.3522}
+{"t": 26.8, "type": "COUNT", "count": 16, "v_belt": 0.3578, "conf": "high", "frame": 670, "id": 16, "v_obj": 0.3532}
+{"t": 28.12, "type": "COUNT", "count": 17, "v_belt": 0.3582, "conf": "high", "frame": 703, "id": 17, "v_obj": 0.3545}
+{"t": 29.44, "type": "COUNT", "count": 18, "v_belt": 0.3593, "conf": "high", "frame": 736, "id": 18, "v_obj": 0.3537}
+{"t": 29.6, "type": "STATE", "count": 18, "v_belt": 0.1985, "conf": "high", "frame": 740, "state": "SLOW", "prev_state": "RUNNING", "prev_duration_s": 6.8}
+{"t": 29.88, "type": "STATE", "count": 18, "v_belt": 0.0056, "conf": "high", "frame": 747, "state": "STOPPED", "prev_state": "SLOW", "prev_duration_s": 0.28}
+{"t": 31.56, "type": "STATE", "count": 18, "v_belt": 0.2732, "conf": "high", "frame": 789, "state": "RUNNING", "prev_state": "STOPPED", "prev_duration_s": 1.68}
+{"t": 32.68, "type": "COUNT", "count": 19, "v_belt": 0.358, "conf": "high", "frame": 817, "id": 19, "v_obj": 0.3569}
+{"t": 34.0, "type": "COUNT", "count": 20, "v_belt": 0.3585, "conf": "high", "frame": 850, "id": 20, "v_obj": 0.3546}
+{"t": 35.36, "type": "COUNT", "count": 21, "v_belt": 0.3582, "conf": "high", "frame": 884, "id": 21, "v_obj": 0.3561}
+{"t": 36.68, "type": "COUNT", "count": 22, "v_belt": 0.3589, "conf": "high", "frame": 917, "id": 22, "v_obj": 0.3593}
+{"t": 38.0, "type": "COUNT", "count": 23, "v_belt": 0.3597, "conf": "high", "frame": 950, "id": 23, "v_obj": 0.3565}
+{"t": 39.36, "type": "COUNT", "count": 24, "v_belt": 0.358, "conf": "high", "frame": 984, "id": 24, "v_obj": 0.3542}
+{"t": 40.68, "type": "COUNT", "count": 25, "v_belt": 0.3596, "conf": "high", "frame": 1017, "id": 25, "v_obj": 0.3551}
+{"t": 42.0, "type": "COUNT", "count": 26, "v_belt": 0.359, "conf": "high", "frame": 1050, "id": 26, "v_obj": 0.3575}
+{"t": 42.36, "type": "STATE", "count": 26, "v_belt": 0.1995, "conf": "high", "frame": 1059, "state": "SLOW", "prev_state": "RUNNING", "prev_duration_s": 10.8}
+{"t": 42.64, "type": "STATE", "count": 26, "v_belt": 0.0056, "conf": "high", "frame": 1066, "state": "STOPPED", "prev_state": "SLOW", "prev_duration_s": 0.28}
+{"t": 46.0, "type": "STATE", "count": 26, "v_belt": 0.2406, "conf": "high", "frame": 1150, "state": "RUNNING", "prev_state": "STOPPED", "prev_duration_s": 3.36}
+{"t": 46.96, "type": "COUNT", "count": 27, "v_belt": 0.3574, "conf": "high", "frame": 1174, "id": 27, "v_obj": 0.3526}
+{"t": 48.28, "type": "COUNT", "count": 28, "v_belt": 0.358, "conf": "high", "frame": 1207, "id": 28, "v_obj": 0.3588}
+{"t": 49.6, "type": "COUNT", "count": 29, "v_belt": 0.3587, "conf": "high", "frame": 1240, "id": 29, "v_obj": 0.3567}
+{"t": 50.96, "type": "COUNT", "count": 30, "v_belt": 0.3577, "conf": "high", "frame": 1274, "id": 30, "v_obj": 0.35}
+{"t": 51.68, "type": "STATE", "count": 30, "v_belt": 0.1755, "conf": "high", "frame": 1292, "state": "SLOW", "prev_state": "RUNNING", "prev_duration_s": 5.68}
+{"t": 51.96, "type": "STATE", "count": 30, "v_belt": 0.005, "conf": "high", "frame": 1299, "state": "STOPPED", "prev_state": "SLOW", "prev_duration_s": 0.28}
+{"t": 54.36, "type": "STATE", "count": 30, "v_belt": 0.2483, "conf": "high", "frame": 1359, "state": "RUNNING", "prev_state": "STOPPED", "prev_duration_s": 2.4}
+{"t": 54.92, "type": "COUNT", "count": 31, "v_belt": 0.3588, "conf": "high", "frame": 1373, "id": 31, "v_obj": 0.3565}
+{"t": 56.24, "type": "COUNT", "count": 32, "v_belt": 0.3579, "conf": "high", "frame": 1406, "id": 32, "v_obj": 0.352}
+{"t": 57.56, "type": "COUNT", "count": 33, "v_belt": 0.3578, "conf": "high", "frame": 1439, "id": 33, "v_obj": 0.3548}
+{"t": 58.92, "type": "COUNT", "count": 34, "v_belt": 0.3597, "conf": "high", "frame": 1473, "id": 34, "v_obj": 0.3554}
+{"t": 60.24, "type": "COUNT", "count": 35, "v_belt": 0.3557, "conf": "high", "frame": 1506, "id": 35, "v_obj": 0.3518}
+{"t": 61.6, "type": "COUNT", "count": 36, "v_belt": 0.3548, "conf": "high", "frame": 1540, "id": 36, "v_obj": 0.3481}
+{"t": 62.92, "type": "COUNT", "count": 37, "v_belt": 0.3567, "conf": "high", "frame": 1573, "id": 37, "v_obj": 0.3532}
+{"t": 64.24, "type": "COUNT", "count": 38, "v_belt": 0.3596, "conf": "high", "frame": 1606, "id": 38, "v_obj": 0.3572}
+{"t": 65.56, "type": "COUNT", "count": 39, "v_belt": 0.3557, "conf": "high", "frame": 1639, "id": 39, "v_obj": 0.3544}
+{"t": 66.16, "type": "STATE", "count": 39, "v_belt": 0.135, "conf": "high", "frame": 1654, "state": "SLOW", "prev_state": "RUNNING", "prev_duration_s": 11.8}
+{"t": 66.44, "type": "STATE", "count": 39, "v_belt": 0.0038, "conf": "high", "frame": 1661, "state": "STOPPED", "prev_state": "SLOW", "prev_duration_s": 0.28}
+{"t": 68.64, "type": "STATE", "count": 39, "v_belt": 0.263, "conf": "high", "frame": 1716, "state": "RUNNING", "prev_state": "STOPPED", "prev_duration_s": 2.2}
+{"t": 69.36, "type": "COUNT", "count": 40, "v_belt": 0.3555, "conf": "high", "frame": 1734, "id": 40, "v_obj": 0.3539}
+{"t": 70.68, "type": "COUNT", "count": 41, "v_belt": 0.3593, "conf": "high", "frame": 1767, "id": 41, "v_obj": 0.355}
+{"t": 72.04, "type": "COUNT", "count": 42, "v_belt": 0.3569, "conf": "high", "frame": 1801, "id": 42, "v_obj": 0.355}
+{"t": 73.36, "type": "COUNT", "count": 43, "v_belt": 0.358, "conf": "high", "frame": 1834, "id": 43, "v_obj": 0.358}
+{"t": 73.48, "type": "STATE", "count": 43, "v_belt": 0.213, "conf": "high", "frame": 1837, "state": "SLOW", "prev_state": "RUNNING", "prev_duration_s": 4.84}
+{"t": 73.76, "type": "STATE", "count": 43, "v_belt": 0.006, "conf": "high", "frame": 1844, "state": "STOPPED", "prev_state": "SLOW", "prev_duration_s": 0.28}
+{"t": 74.76, "type": "STATE", "count": 43, "v_belt": 0.2791, "conf": "high", "frame": 1869, "state": "RUNNING", "prev_state": "STOPPED", "prev_duration_s": 1.0}
+{"t": 75.88, "type": "COUNT", "count": 44, "v_belt": 0.3591, "conf": "high", "frame": 1897, "id": 44, "v_obj": 0.3553}
+{"t": 77.24, "type": "COUNT", "count": 45, "v_belt": 0.356, "conf": "high", "frame": 1931, "id": 45, "v_obj": 0.3524}
+{"t": 78.56, "type": "COUNT", "count": 46, "v_belt": 0.3604, "conf": "high", "frame": 1964, "id": 46, "v_obj": 0.355}
+{"t": 79.88, "type": "COUNT", "count": 47, "v_belt": 0.3564, "conf": "high", "frame": 1997, "id": 47, "v_obj": 0.3556}
+{"t": 81.2, "type": "COUNT", "count": 48, "v_belt": 0.3553, "conf": "high", "frame": 2030, "id": 48, "v_obj": 0.3548}
+{"t": 82.56, "type": "COUNT", "count": 49, "v_belt": 0.3587, "conf": "high", "frame": 2064, "id": 49, "v_obj": 0.3557}
+{"t": 83.88, "type": "COUNT", "count": 50, "v_belt": 0.3579, "conf": "high", "frame": 2097, "id": 50, "v_obj": 0.3523}
+{"t": 85.2, "type": "COUNT", "count": 51, "v_belt": 0.3582, "conf": "high", "frame": 2130, "id": 51, "v_obj": 0.3559}
+{"t": 86.4, "type": "STATE", "count": 51, "v_belt": 0.163, "conf": "high", "frame": 2160, "state": "SLOW", "prev_state": "RUNNING", "prev_duration_s": 11.64}
+{"t": 86.68, "type": "STATE", "count": 51, "v_belt": 0.0046, "conf": "high", "frame": 2167, "state": "STOPPED", "prev_state": "SLOW", "prev_duration_s": 0.28}
+{"t": 88.08, "type": "STATE", "count": 51, "v_belt": 0.2534, "conf": "high", "frame": 2202, "state": "RUNNING", "prev_state": "STOPPED", "prev_duration_s": 1.4}
+{"t": 88.2, "type": "COUNT", "count": 52, "v_belt": 0.3343, "conf": "high", "frame": 2205, "id": 52, "v_obj": 0.3343}
+{"t": 89.52, "type": "COUNT", "count": 53, "v_belt": 0.3592, "conf": "high", "frame": 2238, "id": 53, "v_obj": 0.3554}
+{"t": 90.84, "type": "COUNT", "count": 54, "v_belt": 0.3585, "conf": "high", "frame": 2271, "id": 54, "v_obj": 0.3544}
+{"t": 92.2, "type": "COUNT", "count": 55, "v_belt": 0.3561, "conf": "high", "frame": 2305, "id": 55, "v_obj": 0.359}
+{"t": 93.52, "type": "COUNT", "count": 56, "v_belt": 0.3577, "conf": "high", "frame": 2338, "id": 56, "v_obj": 0.3526}
+{"t": 94.84, "type": "COUNT", "count": 57, "v_belt": 0.3575, "conf": "high", "frame": 2371, "id": 57, "v_obj": 0.3547}
+{"t": 96.2, "type": "COUNT", "count": 58, "v_belt": 0.3573, "conf": "high", "frame": 2405, "id": 58, "v_obj": 0.354}
+{"t": 96.8, "type": "STATE", "count": 58, "v_belt": 0.1526, "conf": "high", "frame": 2420, "state": "SLOW", "prev_state": "RUNNING", "prev_duration_s": 8.72}
+{"t": 97.08, "type": "STATE", "count": 58, "v_belt": 0.0043, "conf": "high", "frame": 2427, "state": "STOPPED", "prev_state": "SLOW", "prev_duration_s": 0.28}
+{"t": 98.96, "type": "STATE", "count": 58, "v_belt": 0.2808, "conf": "high", "frame": 2474, "state": "RUNNING", "prev_state": "STOPPED", "prev_duration_s": 1.88}
+{"t": 99.64, "type": "COUNT", "count": 59, "v_belt": 0.3586, "conf": "high", "frame": 2491, "id": 59, "v_obj": 0.3523}
+{"t": 100.96, "type": "COUNT", "count": 60, "v_belt": 0.3566, "conf": "high", "frame": 2524, "id": 60, "v_obj": 0.3536}
+{"t": 102.28, "type": "COUNT", "count": 61, "v_belt": 0.3566, "conf": "high", "frame": 2557, "id": 61, "v_obj": 0.3529}
+{"t": 103.64, "type": "COUNT", "count": 62, "v_belt": 0.3588, "conf": "high", "frame": 2591, "id": 62, "v_obj": 0.3525}
+{"t": 104.96, "type": "COUNT", "count": 63, "v_belt": 0.3537, "conf": "high", "frame": 2624, "id": 63, "v_obj": 0.3572}
+{"t": 106.28, "type": "COUNT", "count": 64, "v_belt": 0.3587, "conf": "high", "frame": 2657, "id": 64, "v_obj": 0.3536}
+{"t": 107.64, "type": "COUNT", "count": 65, "v_belt": 0.3609, "conf": "high", "frame": 2691, "id": 65, "v_obj": 0.3587}
+{"t": 108.96, "type": "COUNT", "count": 66, "v_belt": 0.3592, "conf": "high", "frame": 2724, "id": 66, "v_obj": 0.3556}
+{"t": 109.64, "type": "STATE", "count": 66, "v_belt": 0.1884, "conf": "high", "frame": 2741, "state": "SLOW", "prev_state": "RUNNING", "prev_duration_s": 10.68}
+{"t": 109.92, "type": "STATE", "count": 66, "v_belt": 0.0053, "conf": "high", "frame": 2748, "state": "STOPPED", "prev_state": "SLOW", "prev_duration_s": 0.28}
+{"t": 112.28, "type": "STATE", "count": 66, "v_belt": 0.2348, "conf": "high", "frame": 2807, "state": "RUNNING", "prev_state": "STOPPED", "prev_duration_s": 2.36}
+{"t": 112.88, "type": "COUNT", "count": 67, "v_belt": 0.3567, "conf": "high", "frame": 2822, "id": 67, "v_obj": 0.3558}
+{"t": 114.24, "type": "COUNT", "count": 68, "v_belt": 0.3577, "conf": "high", "frame": 2856, "id": 68, "v_obj": 0.358}
+{"t": 115.56, "type": "COUNT", "count": 69, "v_belt": 0.3571, "conf": "high", "frame": 2889, "id": 69, "v_obj": 0.3543}
+{"t": 116.88, "type": "COUNT", "count": 70, "v_belt": 0.3587, "conf": "high", "frame": 2922, "id": 70, "v_obj": 0.354}
+{"t": 118.24, "type": "COUNT", "count": 71, "v_belt": 0.3595, "conf": "high", "frame": 2956, "id": 71, "v_obj": 0.3554}
+{"t": 119.56, "type": "COUNT", "count": 72, "v_belt": 0.3525, "conf": "high", "frame": 2989, "id": 72, "v_obj": 0.3517}

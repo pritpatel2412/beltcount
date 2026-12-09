@@ -1,0 +1,239 @@
+{
+  "video": "samples/sim/stop_start_25fps.mp4",
+  "run_dir": "results\\tmp\\showcase\\run_20261209_184503_088",
+  "frames": 3000,
+  "duration_s": 119.96,
+  "final_count": 72,
+  "ledger_count": 72,
+  "flux_count": 72,
+  "count_conf": "high",
+  "expected": 72,
+  "shortfall": 0,
+  "v_belt_mean_running": 0.356,
+  "stops": [
+    {
+      "t_start": 14.2,
+      "t_end": 16.72,
+      "duration_s": 2.52
+    },
+    {
+      "t_start": 22.2,
+      "t_end": 22.8,
+      "duration_s": 0.6
+    },
+    {
+      "t_start": 29.88,
+      "t_end": 31.56,
+      "duration_s": 1.68
+    },
+    {
+      "t_start": 42.64,
+      "t_end": 46.0,
+      "duration_s": 3.36
+    },
+    {
+      "t_start": 51.96,
+      "t_end": 54.36,
+      "duration_s": 2.4
+    },
+    {
+      "t_start": 66.44,
+      "t_end": 68.64,
+      "duration_s": 2.2
+    },
+    {
+      "t_start": 73.76,
+      "t_end": 74.76,
+      "duration_s": 1.0
+    },
+    {
+      "t_start": 86.68,
+      "t_end": 88.08,
+      "duration_s": 1.4
+    },
+    {
+      "t_start": 97.08,
+      "t_end": 98.96,
+      "duration_s": 1.88
+    },
+    {
+      "t_start": 109.92,
+      "t_end": 112.28,
+      "duration_s": 2.36
+    }
+  ],
+  "analytics": {
+    "total_duration_s": 119.96,
+    "running_s": 100.56,
+    "slow_s": 2.8,
+    "stopped_s": 19.4,
+    "reversed_s": 0.0,
+    "utilisation_pct": 83.83,
+    "throughput_avg_opm": 36.01,
+    "stop_count": 10,
+    "downtime_total_s": 19.4,
+    "stop_max_s": 3.36,
+    "mean_spacing_m": 0.4766,
+    "mean_headway_s": 1.639,
+    "expected": 72,
+    "delta": 0,
+    "order_alert": "ON_TARGET"
+  },
+  "stage_ms": {
+    "motion": {
+      "median": 15.055,
+      "p95": 23.429
+    },
+    "detect": {
+      "median": 5.102,
+      "p95": 7.827
+    },
+    "ledger": {
+      "median": 0.3,
+      "p95": 0.527
+    },
+    "hud": {
+      "median": 10.721,
+      "p95": 12.288
+    },
+    "total": {
+      "median": 30.987,
+      "p95": 42.872
+    }
+  },
+  "end_to_end_fps": 32.27,
+  "flags_counts": {},
+  "config": {
+    "calib": {
+      "a4_length_m": 0.297,
+      "a4_width_m": 0.21,
+      "H": [
+        [
+          0.001785274251976541,
+          0.00041397213896904073,
+          -0.5864167842315856
+        ],
+        [
+          8.64053484817357e-05,
+          -0.0020937881438301467,
+          0.8277379182508722
+        ],
+        [
+          -0.00011412767423240186,
+          0.0006899996376773374,
+          1.0
+        ]
+      ],
+      "roi_poly": [
+        [
+          147.96,
+          463.67
+        ],
+        [
+          1100.11,
+          498.94
+        ],
+        [
+          1044.14,
+          274.85
+        ],
+        [
+          211.43,
+          230.58
+        ]
+      ],
+      "count_line_px": [
+        [
+          640.0,
+          481.9
+        ],
+        [
+          640.0,
+          253.36
+        ]
+      ],
+      "count_line_X": 0.599977719341207,
+      "belt_axis_rad": 0.0,
+      "fps_hint": 25.0,
+      "v_nominal_mps": 0.36,
+      "L_nominal_m": 0.1,
+      "W_obj_m": 0.095
+    },
+    "preprocess": {
+      "max_width": 1280,
+      "max_height": 720,
+      "use_clahe": false
+    },
+    "motion": {
+      "max_features": 300,
+      "min_features": 60,
+      "fb_thresh_px": 1.0,
+      "mad_thresh": 3.0,
+      "ema_alpha": 0.4,
+      "median_window": 5,
+      "luma_delta_thresh": 25.0,
+      "luma_window_s": 1.0,
+      "light_freeze_s": 1.0,
+      "decay_tau_s": 1.0
+    },
+    "state": {
+      "warmup_s": 5.0,
+      "stopped_enter_ratio": 0.05,
+      "stopped_enter_s": 0.4,
+      "stopped_exit_ratio": 0.15,
+      "stopped_exit_s": 0.2,
+      "slow_ratio": 0.6,
+      "reversed_enter_ratio": 0.1,
+      "reversed_enter_s": 0.3,
+      "min_conf": 0.15
+    },
+    "detector": {
+      "backend": "hsv_cc",
+      "model_path": "weights/yolo26n.onnx",
+      "imgsz": 640,
+      "conf_thresh": 0.35,
+      "classes": [],
+      "det_stride": 1,
+      "min_area_px": 200,
+      "hsv_lower": [
+        0,
+        70,
+        50
+      ],
+      "hsv_upper": [
+        180,
+        255,
+        255
+      ]
+    },
+    "ledger": {
+      "sigma_b_ratio": 0.35,
+      "lambda_iou": 0.5,
+      "mu_cls": 1.0,
+      "gate_b_min_m": 0.03,
+      "gate_b_ratio": 0.5,
+      "gate_y_ratio": 0.5,
+      "tau_new": 0.35,
+      "confirm_hits": 3,
+      "confirm_hits_stride": 2,
+      "ghost_s": 0.85,
+      "exit_margin_m": 0.05,
+      "net_count": true,
+      "speed_window_s": 0.5,
+      "speed_min_samples": 4,
+      "slip_ratio": 0.15,
+      "slip_dur_s": 0.5,
+      "split_ratio": 1.5
+    },
+    "flux": {
+      "line_band_m": 0.02,
+      "enable_splitter": true,
+      "enable_flux": true
+    },
+    "output": {
+      "out_dir": "results\\tmp\\showcase",
+      "save_video": true,
+      "headless": true
+    }
+  }
+}
