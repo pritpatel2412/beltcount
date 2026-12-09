@@ -49,11 +49,16 @@ def compute_gradient_image(
     gx = cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3)
     gy = cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3)
     mag = cv2.magnitude(gx, gy)
-    sample = mag[roi_mask > 0] if roi_mask is not None and np.any(roi_mask > 0) else mag.ravel()
+    mag_sub = mag[::4, ::4]
+    if roi_mask is not None:
+        m_sub = roi_mask[::4, ::4] > 0
+        sample = mag_sub[m_sub] if np.any(m_sub) else mag_sub.ravel()
+    else:
+        sample = mag_sub.ravel()
     p99 = float(np.percentile(sample, 99.0)) if sample.size > 0 else 0.0
     # Floor denominator avoids stretching pure sensor noise on featureless belts
     scale = 255.0 / max(p99, 25.0)
-    grad_u8 = np.clip(mag * scale, 0.0, 255.0).astype(np.uint8)
+    grad_u8 = cv2.convertScaleAbs(mag, alpha=scale)
     return grad_u8, mean_luma
 
 
@@ -178,9 +183,13 @@ class BeltMotionEstimator:
         kept_pts = p1_good[inliers].reshape(-1, 1, 2).astype(np.float32)
         return dx_med, dy_med, conf, n_valid, n_inliers, kept_pts
 
-    def _phase_correlate_fallback(self, curr_grad: np.ndarray) -> tuple[float | None, float]:
+    def _phase_correlate_fallback(
+        self, curr_grad: np.ndarray, prev_grad: np.ndarray | None = None
+    ) -> tuple[float | None, float]:
         """F1 fallback: phase correlation on rectified Hanning-windowed gradient patch."""
         patch = cv2.warpPerspective(curr_grad, self._H_rect, (384, 128)).astype(np.float32)
+        if self._prev_patch is None and prev_grad is not None:
+            self._prev_patch = cv2.warpPerspective(prev_grad, self._H_rect, (384, 128)).astype(np.float32)
         if self._prev_patch is None:
             self._prev_patch = patch
             return None, 0.0
@@ -197,10 +206,11 @@ class BeltMotionEstimator:
         conf = float(np.clip(response * 1.5, 0.0, 0.85))
         return dx_m, conf
 
-    def _filter_velocity(self, v_raw: float) -> float:
-        """Apply median-of-5 followed by EMA(alpha=0.4)."""
+    def _filter_velocity(self, v_raw: float, dt: float) -> float:
+        """Apply adaptive median (<=5 samples, <=0.6 s) followed by EMA(alpha=0.4)."""
         self._v_window.append(v_raw)
-        v_med = float(np.median(self._v_window))
+        win_n = min(len(self._v_window), max(3, int(round(0.25 / max(dt, 0.02)))))
+        v_med = float(np.median(list(self._v_window)[-win_n:]))
         if not self._has_v_init:
             self._v_belt = v_med
             self._has_v_init = True
@@ -230,7 +240,6 @@ class BeltMotionEstimator:
             self._prev_t = t
             self._prev_grad = grad_u8
             self._prev_pts = self._seed_features(grad_u8)
-            self._phase_correlate_fallback(grad_u8)
             n_pts = 0 if self._prev_pts is None else len(self._prev_pts)
             return MotionEstimate(
                 t=t, dt=0.0, v_belt=0.0, v_raw=0.0, dS=0.0, S=0.0,
@@ -242,28 +251,29 @@ class BeltMotionEstimator:
         self._prev_t = t
 
         dx_lk, dy_lk, conf_lk, n_valid, n_inliers, kept_pts = self._lk_displacement(grad_u8)
-        dx_f1, conf_f1 = self._phase_correlate_fallback(grad_u8)
-
         source = "LK"
         if dx_lk is not None and conf_lk >= 0.25:
             dS, conf, dy_out = dx_lk, conf_lk, dy_lk
-        elif dx_f1 is not None and conf_f1 >= 0.25:
-            dS, conf, dy_out = dx_f1, conf_f1, 0.0
-            source = "F1_PHASE"
-            flags.append("LOW_TEXTURE")
-        elif ledger_v_hint is not None:
-            dS, conf, dy_out = float(ledger_v_hint) * dt, 0.45, 0.0
-            source = "F2_LEDGER"
-            flags.append("LOW_TEXTURE")
+            self._prev_patch = None
         else:
-            dS = self._v_belt * dt
-            conf = float(self._last_conf * math.exp(-dt / max(self.cfg.decay_tau_s, 1e-3)))
-            dy_out = 0.0
-            source = "F3_HOLD"
-            flags.append("LOW_TEXTURE")
+            dx_f1, conf_f1 = self._phase_correlate_fallback(grad_u8, self._prev_grad)
+            if dx_f1 is not None and conf_f1 >= 0.25:
+                dS, conf, dy_out = dx_f1, conf_f1, 0.0
+                source = "F1_PHASE"
+                flags.append("LOW_TEXTURE")
+            elif ledger_v_hint is not None:
+                dS, conf, dy_out = float(ledger_v_hint) * dt, 0.45, 0.0
+                source = "F2_LEDGER"
+                flags.append("LOW_TEXTURE")
+            else:
+                dS = self._v_belt * dt
+                conf = float(self._last_conf * math.exp(-dt / max(self.cfg.decay_tau_s, 1e-3)))
+                dy_out = 0.0
+                source = "F3_HOLD"
+                flags.append("LOW_TEXTURE")
 
         v_raw = dS / dt
-        v_filt = self._filter_velocity(v_raw)
+        v_filt = self._filter_velocity(v_raw, dt)
         if source == "F3_HOLD":
             v_filt = self._v_belt
         self._S += dS

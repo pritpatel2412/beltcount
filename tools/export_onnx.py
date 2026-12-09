@@ -24,10 +24,22 @@ def export_to_onnx(
 
     out_file = Path(out_path)
     out_file.parent.mkdir(parents=True, exist_ok=True)
-    model = YOLO(model_name)
+    src_path = Path(model_name)
+    tmp_pt: Path | None = None
+    # Prevent Ultralytics from overwriting sibling <stem>.onnx when exporting to a different out_path
+    if src_path.exists() and out_file.resolve() != src_path.with_suffix(".onnx").resolve():
+        tmp_dir = Path("results/tmp/export")
+        tmp_dir.mkdir(parents=True, exist_ok=True)
+        tmp_pt = tmp_dir / src_path.name
+        shutil.copy2(src_path, tmp_pt)
+        model = YOLO(str(tmp_pt))
+    else:
+        model = YOLO(model_name)
     exported = Path(str(model.export(format="onnx", imgsz=imgsz, simplify=True, dynamic=dynamic, nms=nms)))
     if exported.resolve() != out_file.resolve():
         shutil.move(str(exported), str(out_file))
+    if tmp_pt is not None and tmp_pt.exists():
+        tmp_pt.unlink()
 
     sess = ort.InferenceSession(str(out_file), providers=["CPUExecutionProvider"])
     in_info = [(i.name, i.shape) for i in sess.get_inputs()]

@@ -240,28 +240,34 @@ def _compute_crossings(
     ts: np.ndarray,
     vs: np.ndarray,
     ss: np.ndarray,
+    t_max: float | None = None,
 ) -> tuple[list[dict[str, Any]], int]:
-    """Compute exact ground-truth crossing times and net count at COUNT_LINE_X."""
+    """Compute exact ground-truth crossing times and net count at COUNT_LINE_X within [0, t_max]."""
     obj_crossings: list[dict[str, Any]] = []
     net_count = 0
+    limit_t = float(ts[-1]) if t_max is None else float(t_max)
     for obj in objs:
         xs = obj.b + ss
         diff = xs - COUNT_LINE_X
         crosses: list[dict[str, Any]] = []
         for idx in range(1, len(ts)):
+            if ts[idx - 1] > limit_t:
+                break
             d0, d1 = float(diff[idx - 1]), float(diff[idx])
             if d0 < 0.0 <= d1:
                 frac = -d0 / max(d1 - d0, 1e-12)
                 t_cross = float(ts[idx - 1] + frac * SUBSTEP_DT)
-                v_cross = float(vs[idx - 1] + frac * (vs[idx] - vs[idx - 1]))
-                crosses.append({"t": round(t_cross, 4), "v_obj": round(v_cross, 4), "dir": 1})
-                net_count += 1
+                if t_cross <= limit_t + 1e-6:
+                    v_cross = float(vs[idx - 1] + frac * (vs[idx] - vs[idx - 1]))
+                    crosses.append({"t": round(t_cross, 4), "v_obj": round(v_cross, 4), "dir": 1})
+                    net_count += 1
             elif d0 >= 0.0 > d1:
                 frac = d0 / max(d0 - d1, 1e-12)
                 t_cross = float(ts[idx - 1] + frac * SUBSTEP_DT)
-                v_cross = float(vs[idx - 1] + frac * (vs[idx] - vs[idx - 1]))
-                crosses.append({"t": round(t_cross, 4), "v_obj": round(v_cross, 4), "dir": -1})
-                net_count -= 1
+                if t_cross <= limit_t + 1e-6:
+                    v_cross = float(vs[idx - 1] + frac * (vs[idx] - vs[idx - 1]))
+                    crosses.append({"t": round(t_cross, 4), "v_obj": round(v_cross, 4), "dir": -1})
+                    net_count -= 1
         obj_crossings.append(
             {
                 "id": obj.obj_id,
@@ -300,9 +306,11 @@ def _build_dropout_mask(
     blackout_frames = int(cfg.get("blackout_frames", 8))
     dropped: dict[tuple[int, int], bool] = {}
 
-    # Trigger 8-frame line blackout windows on ~half of crossings for realism
+    # Trigger 8-frame line blackout windows on every 3rd crossing
     blackout_windows: list[tuple[int, int, int]] = []
-    for obj in objs:
+    for k_obj, obj in enumerate(objs):
+        if (k_obj % 3) != 1 and len(objs) > 2:
+            continue
         xs = np.interp(frame_times, ts, obj.b + ss)
         near = np.where(np.abs(xs - COUNT_LINE_X) < 0.06)[0]
         if len(near) > 0:
@@ -542,7 +550,9 @@ def generate_scenario(
 
     ts, vs, ss = _simulate_belt_timeline(duration_s, profile, v_nom, cfg)
     objs = _spawn_objects(float(np.max(ss)), cfg, rng)
-    obj_crossings, true_count = _compute_crossings(objs, ts, vs, ss)
+    frame_times = np.arange(int(round(duration_s * fps)), dtype=np.float64) / fps
+    t_max = float(frame_times[-1]) if len(frame_times) else duration_s
+    obj_crossings, true_count = _compute_crossings(objs, ts, vs, ss, t_max=t_max)
 
     M_belt_to_img = build_camera_homography(
         tilt_deg=float(cfg.get("tilt_deg", 32.0)),
@@ -559,7 +569,6 @@ def generate_scenario(
     neg_noise = np.clip(np.rint(-raw_noise), 0, 127).astype(np.uint8)
     belt_mask_u8 = cv2.warpPerspective(np.full((RECT_H, RECT_W), 255, dtype=np.uint8), M_rect_to_img, (FRAME_W, FRAME_H))
 
-    frame_times = np.arange(int(round(duration_s * fps)), dtype=np.float64) / fps
     dropout_mask = _build_dropout_mask(objs, frame_times, ts, ss, cfg, rng)
 
     out_path = Path(out_dir)

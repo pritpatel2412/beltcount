@@ -72,10 +72,19 @@ def _bbox_iou(a: tuple[float, float, float, float], b: tuple[float, float, float
 class BeltLedger:
     """Maintains object identities in belt frame b = X_img - S(t) and counts line crossings."""
 
-    def __init__(self, calib: BeltCalibration, cfg: LedgerConfig | None = None, det_stride: int = 1) -> None:
+    def __init__(
+        self,
+        calib: BeltCalibration,
+        cfg: LedgerConfig | None = None,
+        det_stride: int = 1,
+        prediction_counting: bool = True,
+        use_belt_odom_assoc: bool = True,
+    ) -> None:
         self.calib = calib
         self.cfg = cfg or LedgerConfig()
         self.det_stride = max(1, int(det_stride))
+        self.prediction_counting = bool(prediction_counting)
+        self.use_belt_odom_assoc = bool(use_belt_odom_assoc)
         self.confirm_m = self.cfg.confirm_hits if self.det_stride == 1 else self.cfg.confirm_hits_stride
 
         self.entries: list[LedgerEntry] = []
@@ -138,12 +147,16 @@ class BeltLedger:
         n_tr, n_det = len(self.entries), len(dets)
         INF = 1e6
         cost = np.full((n_tr, n_det), INF, dtype=np.float64)
-        shifted_boxes = [self._shift_bbox(e, e.b + S) for e in self.entries]
+        shifted_boxes = (
+            [self._shift_bbox(e, e.b + S) for e in self.entries]
+            if self.use_belt_odom_assoc
+            else [e.bbox for e in self.entries]
+        )
 
         for i, entry in enumerate(self.entries):
             for j, det in enumerate(dets):
-                b_det, _, y_det, _ = det_info[j]
-                db = abs(b_det - entry.b)
+                b_det, x_det, y_det, _ = det_info[j]
+                db = abs(b_det - entry.b) if self.use_belt_odom_assoc else abs(x_det - entry.bbox_belt_x)
                 dy = abs(y_det - entry.y)
                 if db >= gate_b or dy >= gate_y:
                     continue
@@ -195,6 +208,13 @@ class BeltLedger:
         events: list[dict[str, Any]],
     ) -> None:
         """Estimate windowed OLS object speed v_obj and detect sustained belt slip."""
+        if belt_state == "STOPPED":
+            entry.v_hist.clear()
+            entry.v_obj = None
+            entry.slip = 0.0
+            entry.slip_dur_s = 0.0
+            entry.slip_active = False
+            return
         if len(entry.v_hist) < self.cfg.speed_min_samples:
             return
         hist = list(entry.v_hist)
@@ -245,10 +265,13 @@ class BeltLedger:
         v_belt: float,
         belt_state: BeltState,
         events: list[dict[str, Any]],
+        was_matched: bool = True,
     ) -> None:
         """Evaluate prediction-driven forward and reverse line crossings."""
         x_c = self.calib.count_line_X
         if belt_state == "STOPPED":
+            return
+        if not self.prediction_counting and not was_matched:
             return
 
         if entry.prev_X < x_c <= X_pred:
@@ -381,9 +404,9 @@ class BeltLedger:
             was_matched = idx in matched_tr
             if not was_matched and not is_stopped:
                 entry.running_unseen_s += dt
-            X_pred = entry.b + S
+            X_pred = entry.b + S if self.use_belt_odom_assoc else entry.bbox_belt_x
             entry.X_pred = X_pred
-            self._process_crossings(entry, X_pred, t, v_belt, belt_state, events)
+            self._process_crossings(entry, X_pred, t, v_belt, belt_state, events, was_matched=was_matched)
             if not is_stopped:
                 entry.prev_X = X_pred
             if not entry.confirmed and did_detect and entry.miss_streak > 1:
