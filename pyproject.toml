@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "beltcount"
+version = "0.1.0"
+description = "Real-time conveyor belt object counter, belt odometer, and speed estimator"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+  "numpy>=1.26",
+  "opencv-python>=4.9",
+  "scipy>=1.12",
+  "onnxruntime>=1.17",
+  "pyyaml>=6.0",
+  "tqdm>=4.66",
+  "matplotlib>=3.8",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+export = ["ultralytics>=8.3"]
+
+[project.scripts]
+beltcount = "beltcount.run:main"
+
+[tool.setuptools.packages.find]
+include = ["beltcount*", "sim*", "eval*", "tools*", "baselines*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

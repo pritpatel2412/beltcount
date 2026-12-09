@@ -1,0 +1,17 @@
+# Default config template for real CCTV clip (override H/ROI via tools/calibrate.py)
+detector:
+  backend: "yolo26_onnx"
+  model_path: "weights/yolo26n.onnx"
+  imgsz: 640
+  conf_thresh: 0.35
+  # COCO IDs: 39=bottle, 41=cup, 47=apple, 49=orange (empty = all)
+  classes: [39, 41, 47, 49]
+  det_stride: 1
+
+preprocess:
+  max_width: 1280
+  max_height: 720
+  use_clahe: false
+
+calib:
+  fps_hint: 10.0

@@ -1,0 +1,80 @@
+calib:
+  a4_length_m: 0.297
+  a4_width_m: 0.210
+  H: null
+  roi_poly: []
+  count_line_px: []
+  count_line_X: 0.50
+  belt_axis_rad: 0.0
+  fps_hint: 25.0
+  v_nominal_mps: null
+  L_nominal_m: null
+  W_obj_m: 0.12
+
+preprocess:
+  max_width: 1280
+  max_height: 720
+  use_clahe: false
+
+motion:
+  max_features: 300
+  min_features: 60
+  fb_thresh_px: 1.0
+  mad_thresh: 3.0
+  ema_alpha: 0.4
+  median_window: 5
+  luma_delta_thresh: 25.0
+  luma_window_s: 1.0
+  light_freeze_s: 1.0
+  decay_tau_s: 1.0
+
+state:
+  warmup_s: 5.0
+  stopped_enter_ratio: 0.05
+  stopped_enter_s: 0.4
+  stopped_exit_ratio: 0.15
+  stopped_exit_s: 0.2
+  slow_ratio: 0.60
+  reversed_enter_ratio: 0.10
+  reversed_enter_s: 0.3
+  min_conf: 0.15
+
+detector:
+  backend: "hsv_cc"
+  model_path: "weights/yolo26n.onnx"
+  imgsz: 640
+  conf_thresh: 0.35
+  classes: []
+  det_stride: 1
+  min_area_px: 200
+  hsv_lower: [0, 70, 50]
+  hsv_upper: [180, 255, 255]
+
+ledger:
+  sigma_b_ratio: 0.35
+  lambda_iou: 0.5
+  mu_cls: 1.0
+  gate_b_min_m: 0.03
+  gate_b_ratio: 0.5
+  gate_y_ratio: 0.5
+  tau_new: 0.35
+  confirm_hits: 3
+  confirm_hits_stride: 2
+  ghost_s: 0.85
+  exit_margin_m: 0.05
+  net_count: true
+  speed_window_s: 0.5
+  speed_min_samples: 4
+  slip_ratio: 0.15
+  slip_dur_s: 0.5
+  split_ratio: 1.5
+
+flux:
+  line_band_m: 0.04
+  enable_splitter: true
+  enable_flux: true
+
+output:
+  out_dir: "out"
+  save_video: true
+  headless: false

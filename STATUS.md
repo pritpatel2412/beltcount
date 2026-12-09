@@ -1,12 +1,12 @@
 # Project Status (`STATUS.md`)
 
-Updated: 2026-12-09 16:55 IST
+Updated: 2026-12-09 17:00 IST
 
 ## Phase Tracker
 | Phase | Tag | Commit | State |
 |---|---|---|---|
-| Step 0 — Understand & Docs | — | initial commit | DONE |
-| Phase 0 — Scaffold | `phase-0` | — | PENDING |
+| Step 0 — Understand & Docs | — | `f5ed1b6` | DONE |
+| Phase 0 — Scaffold | `phase-0` | (Phase 0 commit) | DONE |
 | Phase 1 — Simulator | `phase-1` | — | PENDING |
 | Phase 2 — Calib & Belt Motion | `phase-2` | — | PENDING |
 | Phase 3 — Detectors | `phase-3` | — | PENDING |
@@ -21,8 +21,11 @@ Updated: 2026-12-09 16:55 IST
 ## Git / Remote Log
 - `PUSH_BLOCKED`: No GitHub remote `origin` URL provided yet and `gh auth status` reports not logged in. Committing locally on `main` and retrying push once `origin` and credentials exist (`DECISIONS #2`).
 
-## Latest Update — 2026-12-09 (Step 0)
-- **Done**: Read full doc pack (`README` -> `00` -> `01` -> `03` -> `02` -> `04` -> `05` -> `06`); inspected hardware/Python/ffmpeg/git environment (`ENV.md`); documented core equations, module map, risks, and doc conflict resolutions (`UNDERSTANDING.md`, `DECISIONS.md`); created `.gitignore` and moved doc pack into `docs/pack/`.
-- **Measured**: `Windows 11`, `i5-1335U` (12 logical CPUs), `Python 3.12.1` + `uv` (3.11 available), `ffmpeg 9.0.1`, `PyPI HTTP 200` outside sandbox (`ENV.md`). No code/tests exist yet.
-- **Not done**: Phases 0–10 code, `.venv` setup, real clips (`samples/real/`), GitHub remote push.
-- **Next**: Commit Step 0, then begin Phase 0 (`pyproject.toml`, `.venv`, config loader, `events.py`, `beltcount/run.py`, tests).
+## Latest Update — 2026-12-09 (Phase 0)
+- **Done**: Set up Python `3.11.18` `.venv` via `uv`; added `pyproject.toml`, `requirements.txt`, `configs/{default,demo_cam}.yaml`, `beltcount/{__init__,config,events,run}.py`, `scripts/fetch_weights.sh`, `samples/README.md`, and `tests/test_phase0.py`.
+- **Measured**: `.venv\Scripts\python.exe -m pytest -q`: `4 passed in 1.05s`; `python -m beltcount.run --help` exited `0`.
+- **Not done**: Phases 1–10; real clips (`samples/real/`); remote push (`PUSH_BLOCKED`).
+- **Next**: Phase 1 — build `sim/belt_sim.py` and `sim/scenarios.yaml` with all 8 stress scenarios and `gt.json`.
+
+### History
+- **2026-12-09 (Step 0)**: Doc pack (`docs/pack/`), `UNDERSTANDING.md`, `DECISIONS.md`, `ENV.md`, `.gitignore`, `STATUS.md` committed (`f5ed1b6`).

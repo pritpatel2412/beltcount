@@ -1,0 +1,10 @@
+numpy>=1.26
+opencv-python>=4.9
+scipy>=1.12
+onnxruntime>=1.17
+pyyaml>=6.0
+pytest>=8.0
+tqdm>=4.66
+matplotlib>=3.8
+# Optional (isolated to tools/export_onnx.py and baselines/bytetrack_line.py):
+# ultralytics>=8.3
