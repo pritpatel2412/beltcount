@@ -70,7 +70,7 @@ ledger:
   split_ratio: 1.5
 
 flux:
-  line_band_m: 0.04
+  line_band_m: 0.02
   enable_splitter: true
   enable_flux: true
 

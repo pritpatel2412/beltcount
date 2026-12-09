@@ -1,6 +1,6 @@
 # Project Status (`STATUS.md`)
 
-Updated: 2026-12-09 17:48 IST
+Updated: 2026-12-09 17:58 IST
 
 ## Phase Tracker
 | Phase | Tag | Commit | State |
@@ -11,8 +11,9 @@ Updated: 2026-12-09 17:48 IST
 | Phase 2 — Calib & Belt Motion | `phase-2` | `98c0bcd` | DONE |
 | Phase 3 — Detectors | `phase-3` | `c6e435f` | DONE |
 | Phase 4 — Ledger & Speed | `phase-4` | `2c8bd6e` | DONE |
-| Phase 5 — Pipeline & HUD | `phase-5` | (Phase 5 commit) | DONE |
-| Phase 6 — Touching, Flux & Reconcile | `phase-6` | — | PENDING |
+| Phase 5 — Pipeline & HUD | `phase-5` | `a46527b` | DONE |
+| Phase 6 — Touching, Flux & Reconcile | `phase-6` | (Phase 6 commit) | DONE |
+| Phase 7 — Eval Suite | `phase-7` | — | PENDING |
 | Phase 6 — Touching, Flux & Reconcile | `phase-6` | — | PENDING |
 | Phase 7 — Eval Suite | `phase-7` | — | PENDING |
 | Phase 8 — Analytics & Expected | `phase-8` | — | PENDING |
@@ -22,13 +23,14 @@ Updated: 2026-12-09 17:48 IST
 ## Git / Remote Log
 - `PUSH_BLOCKED`: No GitHub remote `origin` URL provided yet and `gh auth status` reports not logged in. Committing locally on `main` and retrying push once `origin` and credentials exist (`DECISIONS #2`).
 
-## Latest Update — 2026-12-09 (Phase 5)
-- **Done**: Implemented `beltcount/capture.py` (threaded lossless file prefetch / drop-oldest live RTSP, real timestamps, `--fps-cap`), `beltcount/hud.py` (spec §9 HUD + slip colors + 30 s sparklines), `beltcount/pipeline.py` (annotated MP4, `events.jsonl`, `per_frame.csv`, `summary.json`), and `tools/annotate_counts.py`. Verified HUD layout visually on `hud_sample.png`.
-- **Measured**: `pytest -q` green; CLI `beltcount.run` on 120 s `stop_start_25fps.mp4` (`--expected 72 --headless`): `final_count=72` (`shortfall=0`), `v_belt_mean_running=0.356 m/s`, `10/10` stops logged, `end_to_end_fps=24.53` (median stage ms before HUD ROI optimization: motion `21.63`, detect `5.49`, ledger `0.29`, hud `13.63`, total `40.76`).
-- **Not done**: Phases 6–10; real clips (`samples/real/clip1_tune.mp4`, `clip2_test.mp4` not yet supplied); remote push (`PUSH_BLOCKED`).
-- **Next**: Phase 6 — touching-object splitter, independent `flux.py`, and `reconcile.py` (`count_conf`).
+## Latest Update — 2026-12-09 (Phase 6)
+- **Done**: Added `beltcount/flux.py` (`split_touching_dets` along belt X and `FluxCounter` occupancy run integrator), `beltcount/reconcile.py` (`CountReconciler` with `RECONCILE` trust rules and `count_conf` badge), wired into `beltcount/pipeline.py`, and updated `configs/default.yaml` (`line_band_m=0.02`).
+- **Measured**: `tests/test_flux.py` `3 passed` (splitter pairs/triples, flux counter, reconciler agree / long-blob / gap-overcount cases, and sim `touching` 20 s scenario with `0` count error on both ledger and reconciled output). Full `pytest -q` run pending commit check.
+- **Not done**: Phases 7–10; real clips (`samples/real/`); remote push (`PUSH_BLOCKED`).
+- **Next**: Phase 7 — `baselines/bytetrack_line.py` and `eval/{metrics,run_eval,plots}.py` producing `results/metrics.md`, `results/timing.md`, `results/fps_robustness.png`, `results/pareto.png`.
 
 ### History
+- **2026-12-09 (Phase 5)**: Threaded capture, HUD + sparklines, full pipeline (`a46527b`, tag `phase-5`, `22 passed`, 120 s `stop_start` `72/72` @ `24.53 FPS`).
 - **2026-12-09 (Phase 4)**: Belt-frame ledger + windowed OLS speed + slip (`bb8b695`, `2c8bd6e`, tag `phase-4`, `21 passed`, `stop_start` 120 s `72/72`, `3.73%` obj speed MAPE).
 - **2026-12-09 (Phase 3)**: Detector backends (`hsv_cc`, `yolo26_onnx`) + export + `bench_stages` (`c6e435f`, tag `phase-3`, `15 passed`; `yolo26n_640` `46.96 ms`, `hsv_cc` `5.70 ms`).
 - **2026-12-09 (Phase 2)**: Calib, belt motion, hysteresis FSM (`e89247e`, `4d1e9bb`, `98c0bcd`, tag `phase-2`, `13 passed`; ramp MAPE `2.167%`, stop_start MAPE `0.611%`, stop latency `[0.396, 0.402, 0.417] s`).

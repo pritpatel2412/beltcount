@@ -22,8 +22,10 @@ from beltcount.capture import FrameCapture
 from beltcount.config import AppConfig
 from beltcount.detectors import create_detector
 from beltcount.events import BeltEvent, EventWriter
+from beltcount.flux import FluxCounter, split_touching_dets
 from beltcount.hud import HudRenderer
 from beltcount.ledger import BeltLedger
+from beltcount.reconcile import CountReconciler
 
 
 class _AnnotatedWriter:
@@ -102,6 +104,9 @@ def _build_summary(
     n_frames: int,
     last_t: float,
     final_count: int,
+    ledger_count: int,
+    flux_count: int,
+    count_conf: str,
     expected: int | None,
     running_vs: list[float],
     stops: list[tuple[float, float]],
@@ -116,7 +121,9 @@ def _build_summary(
         "frames": n_frames,
         "duration_s": round(last_t, 3),
         "final_count": final_count,
-        "count_conf": "high",
+        "ledger_count": ledger_count,
+        "flux_count": flux_count,
+        "count_conf": count_conf,
         "expected": expected,
         "shortfall": (final_count - expected) if expected is not None else None,
         "v_belt_mean_running": round(float(np.mean(running_vs)), 4) if running_vs else 0.0,
@@ -150,6 +157,8 @@ def run_pipeline(
     motion = BeltMotionEstimator(cal, cfg.motion, cfg.preprocess)
     state_machine = BeltStateMachine(cfg.state, v_nominal=cfg.calib.v_nominal_mps)
     ledger = BeltLedger(cal, cfg.ledger, det_stride=cfg.detector.det_stride)
+    flux = FluxCounter(cal, cfg.flux) if cfg.flux.enable_flux else None
+    reconciler = CountReconciler(cfg.ledger.split_ratio) if cfg.flux.enable_flux else None
     hud = HudRenderer(cal, expected=expected)
 
     detector = None
@@ -160,6 +169,9 @@ def run_pipeline(
     running_vs: list[float] = []
     last_v_hint: float | None = None
     final_count = 0
+    ledger_count = 0
+    flux_count = 0
+    count_conf = "high"
     last_t = 0.0
     n_frames = 0
 
@@ -194,20 +206,37 @@ def run_pipeline(
 
                 did_detect = (f_idx % max(1, cfg.detector.det_stride)) == 0
                 t1 = time.perf_counter()
-                dets = detector.detect(frame) if did_detect else []
+                raw_dets = detector.detect(frame) if did_detect else []
                 ms_detect = (time.perf_counter() - t1) * 1000.0
 
                 t2 = time.perf_counter()
+                dets = (
+                    split_touching_dets(raw_dets, cal, ledger.L_nominal_m, cfg.ledger.split_ratio)
+                    if (did_detect and cfg.flux.enable_splitter)
+                    else raw_dets
+                )
                 lo = ledger.step(t, mo.S, mo.v_belt, so.state, so.v_nom, dets=dets, did_detect=did_detect)
-                ms_ledger = (time.perf_counter() - t2) * 1000.0
+                ledger_count = lo.count
                 raw_events.extend(lo.events)
+                if flux is not None and reconciler is not None:
+                    fo = flux.step(t, mo.S, mo.dS, so.state, raw_dets, lo.L_nominal_m, did_detect=did_detect)
+                    reconciler.record_ledger_events(lo.events)
+                    rr = reconciler.step(lo.count, fo.flux_count, fo.closed_run, lo.L_nominal_m, t, mo.v_belt)
+                    flux_count = fo.flux_count
+                    final_count = rr.reconciled_count
+                    count_conf = rr.count_conf
+                    if rr.event is not None:
+                        raw_events.append(rr.event)
+                else:
+                    final_count = lo.count
+                ms_ledger = (time.perf_counter() - t2) * 1000.0
 
                 frame_flags = list(mo.flags)
                 if any(tr.split for tr in lo.active_tracks):
                     frame_flags.append("SPLIT")
                 for fl in frame_flags:
                     flags_counts[fl] = flags_counts.get(fl, 0) + 1
-                prev_flags = _emit_events(ev_writer, raw_events, f_idx, t, mo.v_belt, lo.count, frame_flags, prev_flags)
+                prev_flags = _emit_events(ev_writer, raw_events, f_idx, t, mo.v_belt, final_count, frame_flags, prev_flags)
 
                 conf_vs = [tr.v_obj for tr in lo.active_tracks if tr.confirmed and tr.v_obj is not None]
                 last_v_hint = float(np.median(conf_vs)) if conf_vs else None
@@ -217,7 +246,7 @@ def run_pipeline(
                 t3 = time.perf_counter()
                 stage_cur = {"motion": ms_motion, "detect": ms_detect, "ledger": ms_ledger, "total": (time.perf_counter() - t_frame0) * 1000.0}
                 fps_est = 1000.0 / max(stage_cur["total"], 1e-3)
-                annotated = hud.render(frame, t, lo.count, "high", mo.v_belt, so.state, so.v_nom, lo.active_tracks, fps_est, stage_cur, frame_flags)
+                annotated = hud.render(frame, t, final_count, count_conf, mo.v_belt, so.state, so.v_nom, lo.active_tracks, fps_est, stage_cur, frame_flags)
                 ms_hud = (time.perf_counter() - t3) * 1000.0
                 ms_total = (time.perf_counter() - t_frame0) * 1000.0
 
@@ -230,7 +259,7 @@ def run_pipeline(
 
                 csv_writer.writerow([
                     f_idx, f"{t:.4f}", f"{mo.v_belt:.4f}", f"{mo.S:.5f}", so.state,
-                    lo.count, len(lo.active_tracks),
+                    final_count, len(lo.active_tracks),
                     f"{ms_motion:.2f}", f"{ms_detect:.2f}", f"{ms_ledger:.2f}", f"{ms_hud:.2f}", f"{ms_total:.2f}",
                 ])
                 ms_hist["motion"].append(ms_motion)
@@ -238,10 +267,18 @@ def run_pipeline(
                 ms_hist["ledger"].append(ms_ledger)
                 ms_hist["hud"].append(ms_hud)
                 ms_hist["total"].append(ms_total)
-                final_count = lo.count
                 last_t = t
                 n_frames += 1
         finally:
+            if flux is not None and reconciler is not None:
+                end_run = flux.flush(ledger.L_nominal_m)
+                if end_run is not None:
+                    rr = reconciler.step(ledger_count, flux.flux_count, end_run, ledger.L_nominal_m, last_t, 0.0)
+                    flux_count = flux.flux_count
+                    final_count = rr.reconciled_count
+                    count_conf = rr.count_conf
+                    if rr.event is not None:
+                        _emit_events(ev_writer, [rr.event], n_frames, last_t, 0.0, final_count, [], prev_flags)
             if writer_mp4 is not None:
                 writer_mp4.close()
             if not cfg.output.headless:
@@ -249,8 +286,8 @@ def run_pipeline(
             csv_fp.close()
 
     summary = _build_summary(
-        video, run_dir, n_frames, last_t, final_count, expected,
-        running_vs, state_machine.stops, ms_hist, flags_counts, cfg,
+        video, run_dir, n_frames, last_t, final_count, ledger_count, flux_count, count_conf,
+        expected, running_vs, state_machine.stops, ms_hist, flags_counts, cfg,
     )
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     return summary
